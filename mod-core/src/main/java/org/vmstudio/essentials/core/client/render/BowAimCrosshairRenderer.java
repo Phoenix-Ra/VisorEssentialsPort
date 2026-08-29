@@ -1,11 +1,10 @@
 package org.vmstudio.essentials.core.client.render;
 
+import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -169,15 +168,22 @@ public class BowAimCrosshairRenderer implements VREventListener {
 
         // The inverting blend, the always-visible depth test and the two-sided draw that used to
         // be poked onto the GL state here are baked into the pipeline this type is built on.
-        EssentialsPipelines.bowCrosshair(ICONS_LOC).draw(buildCrosshairQuad(mat, brightness));
+        // PORT-26.2: RenderType.draw(MeshData) is gone - a finished mesh goes through a
+        // StagedVertexBuffer now. EssentialsMeshDrawer is that one call, and closes the mesh.
+        EssentialsMeshDrawer.draw(
+                EssentialsPipelines.bowCrosshair(ICONS_LOC),
+                buildCrosshairQuad(mat, brightness)
+        );
 
         // --- Restore ---
         poseStack.popPose();
     }
 
     private MeshData buildCrosshairQuad(@NotNull Matrix4f mat, float brightness) {
-        BufferBuilder buf = Tesselator.getInstance().begin(
-                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR
+        // PORT-26.2: Tesselator is gone and VertexFormat.Mode became PrimitiveTopology;
+        // EssentialsTesselator restores the shared scratch buffer Tesselator used to own.
+        BufferBuilder buf = EssentialsTesselator.begin(
+                PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR
         );
         buf.addVertex(mat, -1f, 1f, 0f)
                 .setUv(UV_SIZE, 0f)

@@ -7,6 +7,7 @@
     "client.ClientPacketListenerMixin",
     "client.LocalPlayerMixin",
     "client.MinecraftMixin",
+    "client.gui.GuiMixin",
     "client.gui.containers.AbstractContainerScreenMixin",
     "client.gui.containers.AbstractFurnaceScreenMixin",
     "client.gui.containers.AbstractMountInventoryScreenMixin",

@@ -1,11 +1,13 @@
 package org.vmstudio.essentials.core.client.render;
 
+import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
 import me.phoenixra.atumvr.api.misc.color.AtumColorImmutable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -42,8 +44,16 @@ public class RemoteOverlayRenderHelper implements VREventListener {
     private static final float DISPLAY_TEXT_SCALE = 0.01f;
     private static final float DISPLAY_TEXT_Z_OFFSET = 0.01f;
 
-    // since 1.21 an immediate buffer source owns native memory, so it is created once and reused
-    private static MultiBufferSource.BufferSource textBufferSource;
+    /** Full-bright, as the old {@code drawInBatch} call passed. */
+    private static final int FULL_BRIGHT = 15728880;
+
+    /**
+     * PORT-26.2: the label is one fixed ASCII word, and {@code submitText} takes a
+     * {@link FormattedCharSequence} rather than a {@code String}, so it is built once here
+     * instead of per frame.
+     */
+    private static final FormattedCharSequence DISPLAY_TEXT_SEQUENCE =
+            FormattedCharSequence.forward(DISPLAY_TEXT, Style.EMPTY);
 
     public RemoteOverlayRenderHelper(@NotNull VisorAddon owner) {
         VisorAPI.eventBus().registerListener(owner, this);
@@ -130,10 +140,26 @@ public class RemoteOverlayRenderHelper implements VREventListener {
         );
     }
 
+    /**
+     * PORT-26.2: {@code MultiBufferSource} was deleted, taking {@code Font.drawInBatch} and
+     * {@code Font.GlyphVisitor.forMultiBufferSource} with it - there is no immediate-mode text
+     * door left. Text in the world is submit/extract geometry now: the string goes to a
+     * {@code SubmitNodeCollector} as a {@code TextFeatureRenderer.Submit} node, and a dispatcher
+     * turns the collected nodes into draws.
+     * <p>
+     * The arguments carry over one for one; only their order and the carrier change. The old
+     * call passed the pose as a {@code Matrix4fc} and the light and background colour as the last
+     * two arguments, {@code submitText} takes the whole {@link PoseStack} and reorders them to
+     * {@code (light, colour, background, outline)}. Background stays 0 (transparent) and outline
+     * is 0, which is what {@code drawInBatch} had no parameter for at all.
+     * <p>
+     * {@link EssentialsFeatureRenderer#drain()} takes the place of {@code endBatch()}: both mean
+     * "put what I just queued on the screen now", and both are needed here because the pose is
+     * about to be popped.
+     */
     private static void renderPlaceholderText(@NotNull PoseStack poseStack,
                                               @NotNull Font font,
                                               boolean backSide) {
-        MultiBufferSource.BufferSource bufferSource = textBufferSource();
         float textWidth = font.width(DISPLAY_TEXT);
         float textX = -textWidth / 2.0F;
         float textY = -font.lineHeight / 2.0F;
@@ -144,27 +170,20 @@ public class RemoteOverlayRenderHelper implements VREventListener {
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
         }
         poseStack.scale(DISPLAY_TEXT_SCALE, -DISPLAY_TEXT_SCALE, DISPLAY_TEXT_SCALE);
-        font.drawInBatch(
-                DISPLAY_TEXT,
+        EssentialsFeatureRenderer.collector().submitText(
+                poseStack,
                 textX,
                 textY,
-                DISPLAY_TEXT_COLOR.asInt(),
+                DISPLAY_TEXT_SEQUENCE,
                 false,
-                poseStack.last().pose(),
-                bufferSource,
                 Font.DisplayMode.NORMAL,
+                FULL_BRIGHT,
+                DISPLAY_TEXT_COLOR.asInt(),
                 0,
-                15728880
+                0
         );
-        bufferSource.endBatch();
+        EssentialsFeatureRenderer.drain();
         poseStack.popPose();
-    }
-
-    private static @NotNull MultiBufferSource.BufferSource textBufferSource() {
-        if (textBufferSource == null) {
-            textBufferSource = MultiBufferSource.immediate(new ByteBufferBuilder(256));
-        }
-        return textBufferSource;
     }
 
     @VREventHandler
@@ -228,15 +247,22 @@ public class RemoteOverlayRenderHelper implements VREventListener {
         float b = color.getBlue();
         float a = color.getAlpha();
 
-        BufferBuilder bufferBuilder = Tesselator.getInstance().begin(
-                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR
+        // PORT-26.2: Tesselator is gone and VertexFormat.Mode became PrimitiveTopology;
+        // EssentialsTesselator restores the shared scratch buffer Tesselator used to own.
+        BufferBuilder bufferBuilder = EssentialsTesselator.begin(
+                PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_COLOR
         );
         bufferBuilder.addVertex(poseMatrix, -halfSize, -halfHeight, 0f).setColor(r, g, b, a);
         bufferBuilder.addVertex(poseMatrix, halfSize, -halfHeight, 0f).setColor(r, g, b, a);
         bufferBuilder.addVertex(poseMatrix, halfSize, halfHeight, 0f).setColor(r, g, b, a);
         bufferBuilder.addVertex(poseMatrix, -halfSize, halfHeight, 0f).setColor(r, g, b, a);
         // blend, depth test, colour mask and cull all live on the pipeline this type is built on
-        EssentialsPipelines.OVERLAY_MARKER_TYPE.draw(bufferBuilder.buildOrThrow());
+        // PORT-26.2: RenderType.draw(MeshData) is gone - a finished mesh goes through a
+        // StagedVertexBuffer now. EssentialsMeshDrawer is that one call, and closes the mesh.
+        EssentialsMeshDrawer.draw(
+                EssentialsPipelines.OVERLAY_MARKER_TYPE,
+                bufferBuilder.buildOrThrow()
+        );
     }
 
     private void renderWorld(@NotNull PoseStack poseStack, float partialTicks) {
@@ -245,11 +271,12 @@ public class RemoteOverlayRenderHelper implements VREventListener {
         }
 
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.gameRenderer.getMainCamera() == null) {
+        // PORT-26.2: GameRenderer.getMainCamera() was renamed to mainCamera().
+        if (minecraft.gameRenderer.mainCamera() == null) {
             return;
         }
 
-        render(poseStack, minecraft.gameRenderer.getMainCamera().position(), partialTicks);
+        render(poseStack, minecraft.gameRenderer.mainCamera().position(), partialTicks);
     }
 
     private record RotationAngles(float yaw, float pitch) {}

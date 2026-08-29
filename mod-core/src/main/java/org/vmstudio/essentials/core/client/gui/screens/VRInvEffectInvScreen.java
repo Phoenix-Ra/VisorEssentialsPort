@@ -4,7 +4,7 @@ import com.google.common.collect.Ordering;
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ComponentRenderUtils;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -30,7 +30,7 @@ import java.util.Optional;
  * drawn in its simplified form, and so the screen knows whether any effect is on show.
  * <p>
  * 1.21.11 reworked the strip itself: one width-adaptive background sprite (plus an ambient
- * variant) replaced the fixed large/small pair, the icon comes from {@link Gui#getMobEffectSprite}
+ * variant) replaced the fixed large/small pair, the icon comes from {@link Hud#getMobEffectSprite}
  * now that {@code MobEffectTextureManager} is gone, the label is clipped instead of hidden, and
  * the tooltip is queued for the frame rather than drawn inline. This follows that rework so the
  * VR panel keeps looking like the vanilla one.
@@ -123,7 +123,9 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
             this.extractText(guiGraphics, name, duration, font, x, i, width, y, mouseX, mouseY);
             guiGraphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
-                    Gui.getMobEffectSprite(mobEffectInstance.getEffect()),
+                    // PORT-26.2: the HUD was split off Gui into its own Hud class - Gui is the
+                    // screen/overlay manager now - and this static came along with the HUD half.
+                    Hud.getMobEffectSprite(mobEffectInstance.getEffect()),
                     x + SPACING, i + SPACING, ICON_SIZE, ICON_SIZE
             );
             i += y;

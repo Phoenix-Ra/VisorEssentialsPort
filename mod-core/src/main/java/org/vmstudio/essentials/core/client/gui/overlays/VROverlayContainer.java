@@ -77,7 +77,8 @@ public class VROverlayContainer extends VROverlayScreenInScreen<AbstractContaine
             setEnabled(false);
             return;
         }
-        if (minecraft.screen != null || minecraft.player == null) {
+        // PORT-26.2: Minecraft.screen is gone - Gui owns the current screen now.
+        if (minecraft.gui.screen() != null || minecraft.player == null) {
             setEnabled(false);
             return;
         }

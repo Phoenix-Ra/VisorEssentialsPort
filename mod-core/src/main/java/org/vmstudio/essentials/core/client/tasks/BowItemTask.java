@@ -247,7 +247,8 @@ public class BowItemTask extends VisorTask implements VREventListener {
         if(!EssentialsClientSettings.isBetterBowActive()){
             return false;
         }
-        if(MC.screen != null){
+        // PORT-26.2: Minecraft.screen is gone - Gui owns the current screen now.
+        if(MC.gui.screen() != null){
             return false;
         }
         if (!isEnabled() || player == null || MC.gameMode == null) return false;

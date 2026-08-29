@@ -1,18 +1,11 @@
 package org.vmstudio.essentials.core.mixin.client;
 
-import org.vmstudio.essentials.core.client.EssentialsClientSettings;
-import org.vmstudio.essentials.core.common.VisorEssentials;
 import org.vmstudio.visor.api.VisorAPI;
 import org.vmstudio.essentials.core.client.gui.overlays.VROverlayContainer;
-import org.vmstudio.essentials.core.client.extensions.AbstractContainerScreenExtension;
 import org.vmstudio.essentials.core.client.tasks.BowItemTask;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -41,58 +34,10 @@ public class MinecraftMixin {
     public HitResult hitResult;
 
     @Shadow
-    public Screen screen;
-
-    @Shadow
     public LocalPlayer player;
 
-    /**
-     * Replaces vanilla container screen with overlay
-     *
-     * @param screen s
-     * @param info   s
-     */
-    @Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)
-    public void visorEssentials$UseVRContainerScreen(Screen screen, CallbackInfo info) {
-        if(!EssentialsClientSettings.getBetterInventory().isEnabled()) return;
-        if(VisorAPI.clientState().stateMode().isNotActive()) return;
-        // we need containers attached to entity or block,
-        // otherwise display it vanilla way
-        if(hitResult == null
-                || hitResult.getType() == HitResult.Type.MISS){
-            return;
-        }
-
-        // if already have screen opened, don't use container overlay,
-        // This approach helps with server GUIs support and just more stable
-        if (this.screen != null) {
-            return;
-        }
-
-        if (!(screen instanceof InventoryScreen)
-                && !(screen instanceof CreativeModeInventoryScreen)
-                && (screen instanceof AbstractContainerScreen<?> containerScreen)) {
-            boolean supportsVR = ((AbstractContainerScreenExtension)containerScreen)
-                    .visorEssentials$supportsVRContainer();
-            if(!supportsVR){
-                return;
-            }
-            info.cancel();
-
-
-            var overlayContainer = VisorAPI.client().getGuiManager()
-                    .getOverlayManager()
-                    .getOverlay(
-                            "container",
-                            VROverlayContainer.class
-                    );
-
-            overlayContainer.openMenu(
-                    containerScreen
-            );
-        }
-    }
-
+    // PORT-26.2: the setScreen hook that used to live here moved to GuiMixin. Minecraft.screen and
+    // Minecraft.setScreen are both gone - Gui owns screen management now.
 
     /**
      * Disable mouse bindings when focused at overlay.

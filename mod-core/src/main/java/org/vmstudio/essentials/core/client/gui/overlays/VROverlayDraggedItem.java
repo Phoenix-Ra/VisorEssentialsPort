@@ -170,7 +170,8 @@ public class VROverlayDraggedItem extends VROverlayScreen
     private boolean supportsDragging(VROverlay overlay){
         if(overlay != null
                 && overlay.getId().equals("game_screen")){
-            if(minecraft.screen instanceof AbstractContainerScreen<?>){
+            // PORT-26.2: Minecraft.screen is gone - Gui owns the current screen now.
+            if(minecraft.gui.screen() instanceof AbstractContainerScreen<?>){
                 return true;
             }
         }

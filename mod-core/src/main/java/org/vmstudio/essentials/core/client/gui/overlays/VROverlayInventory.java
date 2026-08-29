@@ -190,7 +190,8 @@ public class VROverlayInventory extends VROverlayScreenInScreen<VRInvScreen> imp
                 .isTracking()) {
             return false;
         }
-        if(minecraft.screen != null){
+        // PORT-26.2: Minecraft.screen is gone - Gui owns the current screen now.
+        if(minecraft.gui.screen() != null){
             return false;
         }
         if (minecraft.isPaused()

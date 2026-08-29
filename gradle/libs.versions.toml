@@ -22,24 +22,31 @@ jetbrains              = "26.1.0"
 # PORT-26.1: 26.1 is the first UNOBFUSCATED Minecraft. The client jar ships real net/minecraft
 # names, Mojang no longer publishes client_mappings/server_mappings, Fabric retired intermediary
 # and yarn stopped at 1.21.11. There is no mappings layer left to configure - see the removed
-# `mappings` block in build.gradle. 26.1.2 is the patch Visor and Forge/NeoForge build against.
-minecraftVersion       = "26.1.2"
+# `mappings` block in build.gradle.
+# PORT-26.2: still unobfuscated and still Java 25, so the toolchain, the loom-no-remap plugin id
+# and the whole mapping-free setup carry over untouched. "26.2" has no patch component - it IS the
+# full version string, which is what the Forge coordinate `26.2-65.1.2` is built from. Mirrors
+# Visor's own MC-26.2 branch.
+minecraftVersion       = "26.2"
 # PORT-26.1: parchment removed - parchmentmc publishes nothing for 26.x (parchment-26.1* is a 404),
 # and it has nothing left to add now that the jar carries real names and parameter names.
 visorApi               = "0.5.0beta"
 
 #Fabric
 fabric_loader          = "0.19.3"
-fabric_api             = "0.155.2"
+# PORT-26.2: newest fabric-api built for 26.2.
+fabric_api             = "0.158.0"
 mixinExtras            = "0.5.4"
 
 #Forge
 # PORT-26.1: full coordinate is 26.1.2-64.1.2
-forgeVersion           = "64.1.2"
+# PORT-26.2: the 26.2 line is Forge 65.x - full coordinate 26.2-65.1.2.
+forgeVersion           = "65.1.2"
 
 #NeoForge
 # PORT-26.1: NeoForge now versions off the MC version directly (26.1.2.x tracks MC 26.1.2)
-neoforgeVersion        = "26.1.2.97"
+# PORT-26.2: MC 26.2 has no patch component, so the NeoForge line is 26.2.0.x.
+neoforgeVersion        = "26.2.0.67"
 
 
 [libraries]

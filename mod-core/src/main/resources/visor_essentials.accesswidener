@@ -19,3 +19,11 @@ accessible method net/minecraft/client/renderer/rendertype/RenderType create (Lj
 # protected, and every writer is a mixin that extends AbstractContainerScreen.
 mutable field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen imageWidth I
 mutable field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen imageHeight I
+
+# PORT-26.2: RenderType.draw(MeshData) is gone. A finished mesh now goes through a
+# StagedVertexBuffer and is executed with PreparedRenderType.drawFromBuffer (see
+# client/render/EssentialsMeshDrawer). Vanilla only ever fills that buffer through
+# getVertexBuilder(), so the single entry point that accepts an already-built MeshData -
+# StagedVertexBuffer$Draw.append - is private. This addon builds its two world meshes with a
+# BufferBuilder, so it needs that door. Visor widens the identical method.
+accessible method net/minecraft/client/renderer/StagedVertexBuffer$Draw append (Lcom/mojang/blaze3d/vertex/MeshData;)V

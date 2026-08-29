@@ -71,7 +71,8 @@ public class EssentialsSettingsScreen extends Screen {
 
     @Override
     public void onClose() {
-        this.minecraft.setScreen(parent);
+        // PORT-26.2: Minecraft.setScreen is gone - Gui owns screen management now.
+        this.minecraft.gui.setScreen(parent);
     }
 
     // PORT-26.1: Screen#render -> Screen#extractRenderState. 26.1 turned the GUI pass into a

@@ -60,11 +60,18 @@ public abstract class AbstractContainerScreenMixin <T extends AbstractContainerM
         super(title);
     }
 
-    // 1.21.6 split render() into extractContents/extractCarriedItem/extractSnapbackItem; the carried
-    // stack's "is there anything to draw" guard is still the second isEmpty() of its method
+    /**
+     * The carried stack's "is there anything to draw" guard.
+     * <p>
+     * PORT-26.2: the ordinal drops from 1 to 0. 26.2 deleted the touchscreen drag path, and with
+     * it {@code draggingItem} and {@code isSplittingStack} - so the four {@code isEmpty()} calls
+     * that used to surround this one are down to one, and {@code if (!carried.isEmpty())} is now
+     * the <em>first</em> call in the method rather than the second. Leaving {@code ordinal = 1}
+     * would still have bound, silently, to the quick-craft remainder check further down.
+     */
     @Redirect(
             method = "extractCarriedItem",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;isEmpty()Z", ordinal = 1)
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;isEmpty()Z", ordinal = 0)
     )
     private boolean visorEssentials$noDraggingItem(ItemStack instance) {
         if(!EssentialsClientSettings.getBetterInventory().isEnabled()){
@@ -77,7 +84,8 @@ public abstract class AbstractContainerScreenMixin <T extends AbstractContainerM
                 .getFocusedOverlay();
         if(focused != null
                 && focused.getId().equals("game_screen")){
-            if(MC.screen == this){
+            // PORT-26.2: Minecraft.screen is gone - Gui owns the current screen now.
+            if(MC.gui.screen() == this){
                 return instance.isEmpty();
             }
         }
@@ -211,24 +219,22 @@ public abstract class AbstractContainerScreenMixin <T extends AbstractContainerM
     }
 
 
-    /**
-     * Where a snapped-back item flies to. Up to 1.21.4 the screen kept the target {@code Slot}
-     * itself and read its coordinates while drawing, so this pair of redirects sat on
-     * {@code render}; since 1.21.6 the destination is resolved to a {@code Vector2i} at the moment
-     * the drag is released and only that point is stored, so the same substitution has to happen
-     * here instead - otherwise the item animates back to the vanilla grid position.
+    /*
+     * PORT-26.2: the pair of redirects that put a snapped-back item back on its VR slot is gone,
+     * because the animation it corrected no longer exists.
+     *
+     * That flight was part of the touchscreen drag path - pick a stack up by touch, drag it, and
+     * on release either drop it or watch it fly home. 26.2 deleted that path wholesale from
+     * AbstractContainerScreen: draggingItem, clickedSlot, quickdropSlot, isSplittingStack, the
+     * SnapbackData record, clearDraggingState() and extractSnapbackItem() are all gone, and
+     * extractRenderState no longer calls the snapback pass. mouseReleased consequently reads
+     * Slot#x/Slot#y zero times (it read them four times on 26.1), so both @Redirects had no
+     * target left at all - a hard mixin apply failure, not a silent miss.
+     *
+     * Nothing replaces them: with no snapback there is no destination point to correct. The slot
+     * coordinates the VR panel still has to move are covered by the isHovering, extractSlot and
+     * extractSlotHighlight* hooks below, which are unchanged.
      */
-    @Redirect(method = "mouseReleased", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I"))
-    private int visorEssentials$redirectSlotPos1(Slot instance){
-        var vrSlot = visorEssentials$vrSlot(instance);
-        return vrSlot != null ? vrSlot.vrPosX() : instance.x;
-    }
-    @Redirect(method = "mouseReleased", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;y:I"))
-    private int visorEssentials$redirectSlotPos2(Slot instance){
-        var vrSlot = visorEssentials$vrSlot(instance);
-        return vrSlot != null ? vrSlot.vrPosY() : instance.y;
-    }
-
 
     /**
      * The slot is drawn shifted onto its VR position instead of rewriting the coordinates vanilla
