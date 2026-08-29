@@ -1,6 +1,8 @@
-# VisorEssentials
-Addon extending VR player experience for [Visor](https://github.com/VisorModStudio/Visor)
+# VisorEssentials Port
 
+My experiments with porting VisorEssentials to newer mc versions.
+
+**Attention! This is not official, and will not be updated!**
 - - - - - - -
 
 Licensed under the [GNU Lesser General Public License 3.0](LICENCE.md)
