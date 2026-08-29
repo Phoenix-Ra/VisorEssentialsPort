@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -124,8 +125,10 @@ public class VROverlayDraggedItem extends VROverlayScreen
     }
 
 
+    // 1.21.6 folded the mouse coordinates, the button and its modifiers into MouseButtonEvent
     @Override
-    public boolean mouseClicked(double d, double e, int i) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        int i = event.button();
         if(minecraft.player.containerMenu instanceof CreativeModeInventoryScreen.ItemPickerMenu itemPickerMenu){
             if (i == 0) {
                 this.minecraft.player.drop(itemPickerMenu.getCarried(), true);
@@ -152,14 +155,14 @@ public class VROverlayDraggedItem extends VROverlayScreen
                                     ItemStack itemStack,
                                     int posX, int posY,
                                     String string) {
-        guiGraphics.pose().pushPose();
+        guiGraphics.pose().pushMatrix();
         guiGraphics.renderItem(itemStack, posX, posY);
         guiGraphics.renderItemDecorations(
                 this.font,
                 itemStack,
                 posX, posY, string
         );
-        guiGraphics.pose().popPose();
+        guiGraphics.pose().popMatrix();
     }
 
     private boolean supportsDragging(VROverlay overlay){

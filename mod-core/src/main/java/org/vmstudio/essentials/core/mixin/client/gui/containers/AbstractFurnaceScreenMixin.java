@@ -6,9 +6,9 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.client.gui.screens.inventory.*;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
-import net.minecraft.client.renderer.RenderType;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,7 +21,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 
 import java.util.List;
-import java.util.function.Function;
 
 @Mixin(AbstractFurnaceScreen.class)
 public abstract class AbstractFurnaceScreenMixin <T extends AbstractFurnaceMenu>
@@ -29,7 +28,7 @@ public abstract class AbstractFurnaceScreenMixin <T extends AbstractFurnaceMenu>
         implements AbstractContainerScreenExtension {
 
     @Unique
-    private ResourceLocation visorEssentials$VrTexture;
+    private Identifier visorEssentials$VrTexture;
 
     public AbstractFurnaceScreenMixin(T menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -42,9 +41,9 @@ public abstract class AbstractFurnaceScreenMixin <T extends AbstractFurnaceMenu>
                                        Inventory playerInventory,
                                        Component title,
                                        Component recipeFilterName,
-                                       ResourceLocation texture,
-                                       ResourceLocation litProgressSprite,
-                                       ResourceLocation burnProgressSprite,
+                                       Identifier texture,
+                                       Identifier litProgressSprite,
+                                       Identifier burnProgressSprite,
                                        List<RecipeBookComponent.TabInfo> tabInfos,
                                        CallbackInfo ci) {
         if(((Object)this) instanceof BlastFurnaceScreen) {
@@ -72,10 +71,10 @@ public abstract class AbstractFurnaceScreenMixin <T extends AbstractFurnaceMenu>
     }
 
 
-    @Redirect(method = "renderBg", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blit(Ljava/util/function/Function;Lnet/minecraft/resources/ResourceLocation;IIFFIIII)V", ordinal = 0))
-    private void visorEssentials$background(GuiGraphics instance, Function<ResourceLocation, RenderType> renderTypeGetter, ResourceLocation atlasLocation, int x, int y, float uOffset, float vOffset, int uWidth, int vHeight, int textureWidth, int textureHeight){
+    @Redirect(method = "renderBg", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIII)V", ordinal = 0))
+    private void visorEssentials$background(GuiGraphics instance, RenderPipeline pipeline, Identifier atlasLocation, int x, int y, float uOffset, float vOffset, int uWidth, int vHeight, int textureWidth, int textureHeight){
         instance.blit(
-                renderTypeGetter,
+                pipeline,
                 visorEssentials$isVRContainer() ? visorEssentials$VrTexture : atlasLocation,
                 x, y, uOffset, vOffset, uWidth, vHeight, textureWidth, textureHeight
         );

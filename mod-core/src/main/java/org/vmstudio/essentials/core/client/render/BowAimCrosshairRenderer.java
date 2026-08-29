@@ -1,17 +1,14 @@
 package org.vmstudio.essentials.core.client.render;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.core.BlockPos;
-import net.minecraft.client.renderer.CoreShaders;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
@@ -22,7 +19,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11C;
 import org.vmstudio.essentials.core.client.tasks.BowItemTask;
 import org.vmstudio.visor.api.VisorAPI;
 import org.vmstudio.visor.api.client.events.render.RenderPipelineStageVREvent;
@@ -40,7 +36,7 @@ import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 public class BowAimCrosshairRenderer implements VREventListener {
 
     // the icons atlas was split into single sprite textures in 1.20.2
-    private static final ResourceLocation ICONS_LOC =
+    private static final Identifier ICONS_LOC =
             McVersionUtils.newResourceLoc("textures/gui/sprites/hud/crosshair.png");
     private static final float UV_SIZE = 1f;
 
@@ -157,25 +153,6 @@ public class BowAimCrosshairRenderer implements VREventListener {
         float pitch = (float) Math.toDegrees(Mth.atan2(-aimDir.y, horizontalLength));
 
         // --- Setup ---
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.depthFunc(GL11C.GL_ALWAYS);
-
-        RenderSystem.enableBlend();
-        RenderSystem.blendFuncSeparate(
-                GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR,
-                GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR,
-                GlStateManager.SourceFactor.ONE,
-                GlStateManager.DestFactor.ZERO
-        );
-        RenderSystem.disableCull();
-
-        RenderSystem.setShaderTexture(0, ICONS_LOC);
-        // 1.21.2 replaced the shader suppliers on GameRenderer with the CoreShaders registry
-        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
-
         poseStack.pushPose();
         poseStack.translate(
                 renderPos.x - cameraPos.x,
@@ -190,6 +167,15 @@ public class BowAimCrosshairRenderer implements VREventListener {
         poseStack.scale(scale, scale, scale);
         Matrix4f mat = poseStack.last().pose();
 
+        // The inverting blend, the always-visible depth test and the two-sided draw that used to
+        // be poked onto the GL state here are baked into the pipeline this type is built on.
+        EssentialsPipelines.bowCrosshair(ICONS_LOC).draw(buildCrosshairQuad(mat, brightness));
+
+        // --- Restore ---
+        poseStack.popPose();
+    }
+
+    private MeshData buildCrosshairQuad(@NotNull Matrix4f mat, float brightness) {
         BufferBuilder buf = Tesselator.getInstance().begin(
                 VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR
         );
@@ -205,15 +191,6 @@ public class BowAimCrosshairRenderer implements VREventListener {
         buf.addVertex(mat, -1f, -1f, 0f)
                 .setUv(UV_SIZE, UV_SIZE)
                 .setColor(brightness, brightness, brightness, 1f);
-        BufferUploader.drawWithShader(buf.buildOrThrow());
-
-        // --- Restore ---
-        poseStack.popPose();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        RenderSystem.enableCull();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
-        RenderSystem.depthMask(true);
-        RenderSystem.depthFunc(GL11C.GL_LEQUAL);
+        return buf.buildOrThrow();
     }
 }

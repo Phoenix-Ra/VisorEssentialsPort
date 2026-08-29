@@ -4,28 +4,30 @@
 
 #Gradle Addons
 shadow                 = "8.1.1"
-architectury           = "3.4-SNAPSHOT"
-architectury-loom      = "1.11-SNAPSHOT"
+architectury           = "3.5-SNAPSHOT"
+# Pinned to the 1.14 line on purpose, mirroring Visor: loom jumps 1.14 -> 1.17 (no 1.15/1.16)
+# and 1.17 is built against the Gradle 9 API, which Gradle 8.14.3 does not have.
+architectury-loom      = "1.14-SNAPSHOT"
 
 #Annotations
 lombok                 = "1.18.46"
 jetbrains              = "26.1.0"
 
 #Core
-minecraftVersion       = "1.21.4"
-parchment              = "2025.03.23"
+minecraftVersion       = "1.21.11"
+parchment              = "2025.12.20"
 visorApi               = "0.5.0beta"
 
 #Fabric
-fabric_loader          = "0.16.14"
-fabric_api             = "0.119.4"
-mixinExtras            = "0.4.1"
+fabric_loader          = "0.19.3"
+fabric_api             = "0.141.6"
+mixinExtras            = "0.5.4"
 
 #Forge
-forgeVersion           = "54.1.18"
+forgeVersion           = "61.2.1"
 
 #NeoForge
-neoforgeVersion        = "21.4.157"
+neoforgeVersion        = "21.11.45"
 
 
 [libraries]

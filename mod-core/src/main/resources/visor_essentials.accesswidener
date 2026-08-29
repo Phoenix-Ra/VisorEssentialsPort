@@ -1,2 +1,6 @@
 accessWidener	v1	named
 
+# PORT-1.21.11: the addon builds its own RenderTypes for the two world draws it makes
+# (see client/render/EssentialsPipelines). RenderType.create is package-private, and the
+# CoreShaders + RenderSystem state route it replaced is gone. Visor widens the same method.
+accessible method net/minecraft/client/renderer/rendertype/RenderType create (Ljava/lang/String;Lnet/minecraft/client/renderer/rendertype/RenderSetup;)Lnet/minecraft/client/renderer/rendertype/RenderType;

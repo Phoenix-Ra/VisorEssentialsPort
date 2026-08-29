@@ -11,15 +11,13 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.recipebook.CraftingRecipeBookComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.crafting.display.RecipeDisplay;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import org.vmstudio.visor.api.client.gui.GuiTexture;
 import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 import org.vmstudio.visor.api.server.VRServerSettings;
@@ -227,6 +225,10 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
         // recipe book calls guarded by availability
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         if (recipeBookAvailable) {
+            // 1.21.6 batches GUI draws per stratum instead of painting them in submission order,
+            // so "the book sits on top of the panel" has to be stated rather than implied by
+            // drawing it last - vanilla's AbstractRecipeBookScreen opens a stratum here too.
+            guiGraphics.nextStratum();
             this.recipeBookComponent.render(guiGraphics, mouseX, mouseY, partialTick);
         }
         this.renderTooltip(guiGraphics, mouseX, mouseY);
@@ -245,8 +247,8 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
      * keeps it inside the VR slot layout.
      */
     @Override
-    protected void renderSlots(GuiGraphics guiGraphics) {
-        super.renderSlots(guiGraphics);
+    protected void renderSlots(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        super.renderSlots(guiGraphics, mouseX, mouseY);
         if (recipeBookAvailable) {
             // the 2x2 grid uses the small result slot, like the vanilla inventory screen
             this.recipeBookComponent.renderGhostRecipe(guiGraphics, false);
@@ -279,7 +281,13 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
         }
 
         if(fullInventory) {
-            renderEntityInInventoryFollowsMouse(
+            // Up to 1.21.4 this went through a local copy of the vanilla helper, because that one
+            // wrapped the model in enableScissor and the GL scissor rectangle was derived from the
+            // main window's size and gui scale - inside a VR overlay's own render target it landed
+            // outside and clipped the whole model away. 1.21.6 moved the model onto the queued
+            // picture-in-picture path, which carries its own bounds and only scissors when a
+            // scissor is actually pushed, so the vanilla helper is usable directly again.
+            InventoryScreen.renderEntityInInventoryFollowsMouse(
                     guiGraphics,
                     i + 26, j + 8, i + 75, j + 78,
                     30, 0.0625F,
@@ -290,81 +298,34 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
         // --]
     }
 
-    /**
-     * Copy of {@link InventoryScreen#renderEntityInInventoryFollowsMouse} without the scissor box.
-     * <p>
-     * Vanilla clips the preview to the panel, but {@code GuiGraphics#enableScissor} derives the GL
-     * scissor rectangle from the <i>main window</i> size and gui scale, while a VR overlay is drawn
-     * into its own render target with its own size and projection. The rectangle would land outside
-     * that target and clip the whole model away, so the entity is drawn unclipped instead - the
-     * preview well is the only thing in that corner of the panel anyway.
-     */
-    private static void renderEntityInInventoryFollowsMouse(GuiGraphics guiGraphics,
-                                                            int x1, int y1, int x2, int y2,
-                                                            int scale, float yOffset,
-                                                            float mouseX, float mouseY,
-                                                            LivingEntity entity) {
-        float centerX = (x1 + x2) / 2.0F;
-        float centerY = (y1 + y2) / 2.0F;
-        float yaw = (float) Math.atan((centerX - mouseX) / 40.0F);
-        float pitch = (float) Math.atan((centerY - mouseY) / 40.0F);
-        Quaternionf pose = new Quaternionf().rotateZ((float) Math.PI);
-        Quaternionf cameraOrientation = new Quaternionf()
-                .rotateX(pitch * 20.0F * ((float) Math.PI / 180F));
-        pose.mul(cameraOrientation);
-
-        float bodyRot = entity.yBodyRot;
-        float yRot = entity.getYRot();
-        float xRot = entity.getXRot();
-        float headRotO = entity.yHeadRotO;
-        float headRot = entity.yHeadRot;
-        entity.yBodyRot = 180.0F + yaw * 20.0F;
-        entity.setYRot(180.0F + yaw * 40.0F);
-        entity.setXRot(-pitch * 20.0F);
-        entity.yHeadRot = entity.getYRot();
-        entity.yHeadRotO = entity.getYRot();
-
-        float entityScale = entity.getScale();
-        Vector3f translate = new Vector3f(
-                0.0F,
-                entity.getBbHeight() / 2.0F + yOffset * entityScale,
-                0.0F
-        );
-        InventoryScreen.renderEntityInInventory(
-                guiGraphics, centerX, centerY, scale / entityScale,
-                translate, pose, cameraOrientation, entity
-        );
-
-        entity.yBodyRot = bodyRot;
-        entity.setYRot(yRot);
-        entity.setXRot(xRot);
-        entity.yHeadRotO = headRotO;
-        entity.yHeadRot = headRot;
-    }
-
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (recipeBookAvailable && this.recipeBookComponent.mouseClicked(mouseX, mouseY, button)) {
+    // 1.21.6 folded the mouse coordinates, the button and its modifiers into MouseButtonEvent,
+    // and dropped the button from hasClickedOutside on both the screen and the book
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (recipeBookAvailable && this.recipeBookComponent.mouseClicked(event, doubleClick)) {
             this.setFocused(this.recipeBookComponent);
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
         if (this.buttonClicked) {
             this.buttonClicked = false;
             return true;
         } else {
-            return super.mouseReleased(mouseX, mouseY, button);
+            return super.mouseReleased(event);
         }
     }
 
-    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
+    @Override
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop) {
         boolean bl = mouseX < (double)guiLeft || mouseY < (double)guiTop || mouseX >= (double)(guiLeft + this.imageWidth) || mouseY >= (double)(guiTop + this.imageHeight);
         if (!recipeBookAvailable) {
             return bl;
         }
-        return this.recipeBookComponent.hasClickedOutside(mouseX, mouseY, this.leftPos, this.topPos, this.imageWidth, this.imageHeight, mouseButton) && bl;
+        return this.recipeBookComponent.hasClickedOutside(mouseX, mouseY, this.leftPos, this.topPos, this.imageWidth, this.imageHeight) && bl;
     }
 
     protected void slotClicked(Slot slot, int slotId, int mouseButton, ClickType type) {

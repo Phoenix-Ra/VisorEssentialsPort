@@ -1,13 +1,10 @@
 package org.vmstudio.essentials.core.client.render;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
 import me.phoenixra.atumvr.api.misc.color.AtumColorImmutable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.CoreShaders;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -16,7 +13,6 @@ import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
-import org.lwjgl.opengl.GL30;
 import org.vmstudio.essentials.core.client.EssentialsClientSettings;
 import org.vmstudio.visor.api.ModLoader;
 import org.vmstudio.visor.api.VisorAPI;
@@ -104,7 +100,6 @@ public class RemoteOverlayRenderHelper implements VREventListener {
         overlays.sort(Comparator.comparingDouble(OverlayRenderData::distanceToCameraSq).reversed());
 
         for (OverlayRenderData overlay : overlays) {
-            setupOverlayRenderState();
             poseStack.pushPose();
             poseStack.translate(
                     overlay.position().x - cameraPos.x,
@@ -123,29 +118,6 @@ public class RemoteOverlayRenderHelper implements VREventListener {
             renderPlaceholderText(poseStack, minecraft.font, overlay.cameraBehind());
             poseStack.popPose();
         }
-
-        RenderSystem.depthFunc(GL30.GL_LEQUAL);
-        RenderSystem.depthMask(true);
-        RenderSystem.enableDepthTest();
-        RenderSystem.colorMask(true, true, true, true);
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
-        RenderSystem.enableCull();
-    }
-
-    private static void setupOverlayRenderState() {
-        RenderSystem.enableBlend();
-        RenderSystem.blendFuncSeparate(
-                GlStateManager.SourceFactor.SRC_ALPHA,
-                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-                GlStateManager.SourceFactor.ONE_MINUS_DST_ALPHA,
-                GlStateManager.DestFactor.ONE
-        );
-        RenderSystem.disableCull();
-        RenderSystem.colorMask(true, true, true, false);
-        RenderSystem.depthFunc(GL30.GL_LEQUAL);
-        RenderSystem.depthMask(false);
-        RenderSystem.enableDepthTest();
     }
 
     private static @NotNull Vector3f getIndicatorPosition(@NotNull VRPose hmdPose,
@@ -256,9 +228,6 @@ public class RemoteOverlayRenderHelper implements VREventListener {
         float b = color.getBlue();
         float a = color.getAlpha();
 
-        // 1.21.2 replaced the shader suppliers on GameRenderer with the CoreShaders registry
-        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
-
         BufferBuilder bufferBuilder = Tesselator.getInstance().begin(
                 VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR
         );
@@ -266,7 +235,8 @@ public class RemoteOverlayRenderHelper implements VREventListener {
         bufferBuilder.addVertex(poseMatrix, halfSize, -halfHeight, 0f).setColor(r, g, b, a);
         bufferBuilder.addVertex(poseMatrix, halfSize, halfHeight, 0f).setColor(r, g, b, a);
         bufferBuilder.addVertex(poseMatrix, -halfSize, halfHeight, 0f).setColor(r, g, b, a);
-        BufferUploader.drawWithShader(bufferBuilder.buildOrThrow());
+        // blend, depth test, colour mask and cull all live on the pipeline this type is built on
+        EssentialsPipelines.OVERLAY_MARKER_TYPE.draw(bufferBuilder.buildOrThrow());
     }
 
     private void renderWorld(@NotNull PoseStack poseStack, float partialTicks) {
@@ -279,7 +249,7 @@ public class RemoteOverlayRenderHelper implements VREventListener {
             return;
         }
 
-        render(poseStack, minecraft.gameRenderer.getMainCamera().getPosition(), partialTicks);
+        render(poseStack, minecraft.gameRenderer.getMainCamera().position(), partialTicks);
     }
 
     private record RotationAngles(float yaw, float pitch) {}

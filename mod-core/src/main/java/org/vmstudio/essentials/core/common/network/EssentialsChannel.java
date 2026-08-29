@@ -1,6 +1,6 @@
 package org.vmstudio.essentials.core.common.network;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.vmstudio.essentials.core.common.VisorEssentials;
 import org.vmstudio.essentials.core.common.network.toclient.SettingsPayloadToClient;
@@ -14,7 +14,7 @@ import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 
 public final class EssentialsChannel {
 
-    public static final ResourceLocation ID =
+    public static final Identifier ID =
             McVersionUtils.newResourceLoc(VisorEssentials.MOD_ID, "channel");
     public static final int NETWORK_VERSION = 1;
 

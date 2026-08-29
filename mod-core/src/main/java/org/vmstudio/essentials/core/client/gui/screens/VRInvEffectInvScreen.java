@@ -1,18 +1,19 @@
 package org.vmstudio.essentials.core.client.gui.screens;
 
+import com.google.common.collect.Ordering;
 import lombok.Getter;
 import lombok.Setter;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.MobEffectTextureManager;
-import net.minecraft.core.Holder;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.effect.MobEffect;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.entity.player.Inventory;
@@ -27,24 +28,37 @@ import java.util.Optional;
  * {@code EffectsInInventory} instead of {@code EffectRenderingInventoryScreen}.
  * It is kept as a screen base class so the strip can be shifted when the inventory panel is
  * drawn in its simplified form, and so the screen knows whether any effect is on show.
+ * <p>
+ * 1.21.11 reworked the strip itself: one width-adaptive background sprite (plus an ambient
+ * variant) replaced the fixed large/small pair, the icon comes from {@link Gui#getMobEffectSprite}
+ * now that {@code MobEffectTextureManager} is gone, the label is clipped instead of hidden, and
+ * the tooltip is queued for the frame rather than drawn inline. This follows that rework so the
+ * VR panel keeps looking like the vanilla one.
  */
 public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<AbstractContainerMenu> {
 
-    private static final ResourceLocation EFFECT_BACKGROUND_LARGE_SPRITE =
-            ResourceLocation.withDefaultNamespace("container/inventory/effect_background_large");
-    private static final ResourceLocation EFFECT_BACKGROUND_SMALL_SPRITE =
-            ResourceLocation.withDefaultNamespace("container/inventory/effect_background_small");
+    private static final Identifier EFFECT_BACKGROUND_SPRITE =
+            Identifier.withDefaultNamespace("container/inventory/effect_background");
+    private static final Identifier EFFECT_BACKGROUND_AMBIENT_SPRITE =
+            Identifier.withDefaultNamespace("container/inventory/effect_background_ambient");
+
+    private static final int ICON_SIZE = 18;
+    private static final int SPACING = 7;
+    private static final int TEXT_X_OFFSET = 32;
+    private static final int SPRITE_SQUARE_SIZE = 32;
 
     @Setter
     @Getter
     protected boolean fullInventory;
     protected boolean hasEffects;
+
     public VRInvEffectInvScreen(AbstractContainerMenu menu,
                                 Inventory inventory,
                                 Component component) {
         super(menu, inventory, component);
     }
 
+    @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         this.renderEffects(guiGraphics, mouseX, mouseY);
@@ -55,98 +69,93 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
         // [-- Modified
         startPos += fullInventory ? 0 : 36;
         // --]
-        int j = this.width - startPos;
+        int available = this.width - startPos;
         Collection<MobEffectInstance> collection = this.minecraft.player.getActiveEffects();
-        if (!collection.isEmpty() && j >= 32) {
-            boolean bl = j >= 120;
-            int k = 33;
-            if (collection.size() > 5) {
-                k = 132 / (collection.size() - 1);
-            }
-
-            Iterable<MobEffectInstance> iterable = collection.stream().sorted().toList();
+        if (collection.isEmpty() || available < SPRITE_SQUARE_SIZE) {
             // [-- Modified
-            hasEffects = iterable.iterator().hasNext();
-            // --]
-            this.renderBackgrounds(guiGraphics, startPos, k, iterable, bl);
-            this.renderIcons(guiGraphics, startPos, k, iterable, bl);
-            if (bl) {
-                this.renderLabels(guiGraphics, startPos, k, iterable);
-            } else if (mouseX >= startPos && mouseX <= startPos + 33) {
-                int l = this.topPos;
-                MobEffectInstance mobEffectInstance = null;
-
-                for(MobEffectInstance mobEffectInstance2 : iterable) {
-                    if (mouseY >= l && mouseY <= l + k) {
-                        mobEffectInstance = mobEffectInstance2;
-                    }
-
-                    l += k;
-                }
-
-                if (mobEffectInstance != null) {
-                    List<Component> list = List.of(
-                            this.getEffectName(mobEffectInstance),
-                            MobEffectUtil.formatDuration(mobEffectInstance, 1.0F, this.tickrate())
-                    );
-                    guiGraphics.renderTooltip(this.font, list, Optional.empty(), mouseX, mouseY);
-                }
-            }
-
-        }else{
             hasEffects = false;
+            // --]
+            return;
         }
+        // [-- Modified
+        hasEffects = true;
+        // --]
+        int maxWidth = available >= 120 ? available - SPACING : SPRITE_SQUARE_SIZE;
+        int rowHeight = 33;
+        if (collection.size() > 5) {
+            rowHeight = 132 / (collection.size() - 1);
+        }
+        this.renderEffects(guiGraphics, collection, startPos, rowHeight, mouseX, mouseY, maxWidth);
     }
 
 
     //---Nothing modified below
-    private void renderBackgrounds(GuiGraphics guiGraphics, int renderX, int yOffset, Iterable<MobEffectInstance> effects, boolean isSmall) {
+    private void renderEffects(GuiGraphics guiGraphics,
+                               Collection<MobEffectInstance> effects,
+                               int x, int y,
+                               int mouseX, int mouseY,
+                               int minWidth) {
+        Iterable<MobEffectInstance> iterable = Ordering.natural().<MobEffectInstance>sortedCopy(effects);
         int i = this.topPos;
+        Font font = this.getFont();
 
-        for(MobEffectInstance mobEffectInstance : effects) {
-            if (isSmall) {
-                guiGraphics.blitSprite(RenderType::guiTextured, EFFECT_BACKGROUND_LARGE_SPRITE, renderX, i, 120, 32);
-            } else {
-                guiGraphics.blitSprite(RenderType::guiTextured, EFFECT_BACKGROUND_SMALL_SPRITE, renderX, i, 32, 32);
-            }
-
-            i += yOffset;
+        for (MobEffectInstance mobEffectInstance : iterable) {
+            boolean ambient = mobEffectInstance.isAmbient();
+            Component name = this.getEffectName(mobEffectInstance);
+            Component duration = MobEffectUtil.formatDuration(mobEffectInstance, 1.0F, this.tickrate());
+            int width = this.renderBackground(guiGraphics, font, name, duration, x, i, ambient, minWidth);
+            this.renderText(guiGraphics, name, duration, font, x, i, width, y, mouseX, mouseY);
+            guiGraphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    Gui.getMobEffectSprite(mobEffectInstance.getEffect()),
+                    x + SPACING, i + SPACING, ICON_SIZE, ICON_SIZE
+            );
+            i += y;
         }
-
     }
 
-    private void renderIcons(GuiGraphics guiGraphics, int renderX, int yOffset, Iterable<MobEffectInstance> effects, boolean isSmall) {
-        MobEffectTextureManager mobEffectTextureManager = this.minecraft.getMobEffectTextures();
-        int i = this.topPos;
-
-        for(MobEffectInstance mobEffectInstance : effects) {
-            Holder<MobEffect> mobEffect = mobEffectInstance.getEffect();
-            TextureAtlasSprite textureAtlasSprite = mobEffectTextureManager.get(mobEffect);
-            guiGraphics.blitSprite(RenderType::guiTextured, textureAtlasSprite, renderX + (isSmall ? 6 : 7), i + 7, 18, 18);
-            i += yOffset;
-        }
-
+    private int renderBackground(GuiGraphics guiGraphics, Font font,
+                                 Component text, Component duration,
+                                 int x, int y, boolean ambient, int minWidth) {
+        int textWidth = TEXT_X_OFFSET + font.width(text) + SPACING;
+        int durationWidth = TEXT_X_OFFSET + font.width(duration) + SPACING;
+        int width = Math.min(minWidth, Math.max(textWidth, durationWidth));
+        guiGraphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                ambient ? EFFECT_BACKGROUND_AMBIENT_SPRITE : EFFECT_BACKGROUND_SPRITE,
+                x, y, width, SPRITE_SQUARE_SIZE
+        );
+        return width;
     }
 
-    private void renderLabels(GuiGraphics guiGraphics, int renderX, int yOffset, Iterable<MobEffectInstance> effects) {
-        int i = this.topPos;
-
-        for(MobEffectInstance mobEffectInstance : effects) {
-            Component component = this.getEffectName(mobEffectInstance);
-            guiGraphics.drawString(this.font, component, renderX + 10 + 18, i + 6, 16777215);
-            Component component2 = MobEffectUtil.formatDuration(mobEffectInstance, 1.0F, this.tickrate());
-            guiGraphics.drawString(this.font, component2, renderX + 10 + 18, i + 6 + 10, 8355711);
-            i += yOffset;
+    private void renderText(GuiGraphics guiGraphics, Component effect, Component name, Font font,
+                            int x, int y, int width, int height, int mouseX, int mouseY) {
+        int textX = x + TEXT_X_OFFSET;
+        int textY = y + SPACING;
+        int textWidth = width - TEXT_X_OFFSET - SPACING;
+        boolean clipped;
+        if (textWidth > 0) {
+            boolean overflows = font.width(effect) > textWidth;
+            FormattedCharSequence label = overflows
+                    ? StringWidget.clipText(effect, font, textWidth)
+                    : effect.getVisualOrderText();
+            guiGraphics.drawString(font, label, textX, textY, -1);
+            guiGraphics.drawString(font, name, textX, textY + 9, -8355712);
+            clipped = overflows;
+        } else {
+            clipped = true;
         }
 
+        if (clipped && mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height) {
+            guiGraphics.setTooltipForNextFrame(font, List.of(effect, name), Optional.empty(), mouseX, mouseY);
+        }
     }
 
     private Component getEffectName(MobEffectInstance effect) {
         MutableComponent mutableComponent = effect.getEffect().value().getDisplayName().copy();
         if (effect.getAmplifier() >= 1 && effect.getAmplifier() <= 9) {
-            MutableComponent var10000 = mutableComponent.append(CommonComponents.SPACE);
-            int var10001 = effect.getAmplifier();
-            var10000.append(Component.translatable("enchantment.level." + (var10001 + 1)));
+            mutableComponent.append(CommonComponents.SPACE)
+                    .append(Component.translatable("enchantment.level." + (effect.getAmplifier() + 1)));
         }
 
         return mutableComponent;
@@ -160,10 +169,6 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
     public boolean canSeeEffects() {
         int i = this.leftPos + this.imageWidth + 2;
         int j = this.width - i;
-        return j >= 32;
+        return j >= SPRITE_SQUARE_SIZE;
     }
-
-
-
-
 }

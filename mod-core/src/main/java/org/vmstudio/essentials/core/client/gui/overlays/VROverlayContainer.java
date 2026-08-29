@@ -4,7 +4,9 @@ import lombok.Getter;
 import lombok.Setter;
 import org.vmstudio.essentials.core.client.EssentialsClientSettings;
 import org.vmstudio.essentials.core.client.extensions.AbstractContainerScreenExtension;
+import org.vmstudio.essentials.core.client.gui.VRDoubleClick;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -27,6 +29,8 @@ import org.vmstudio.visor.api.common.addon.component.ComponentPriority;
 public class VROverlayContainer extends VROverlayScreenInScreen<AbstractContainerScreen<?>> {
 
     public static final String ID = "container";
+
+    private final VRDoubleClick doubleClick = new VRDoubleClick();
 
 
     @Getter
@@ -275,7 +279,8 @@ public class VROverlayContainer extends VROverlayScreenInScreen<AbstractContaine
         }else {
             setEnabled(true);
         }
-        screen.init(minecraft, width, height);
+        // Screen#init lost its Minecraft parameter in 1.21.6
+        screen.init(width, height);
         updatePose(1);
     }
 
@@ -285,5 +290,14 @@ public class VROverlayContainer extends VROverlayScreenInScreen<AbstractContaine
         return sourceBlockPos.x == blockPos.getX()
                 && sourceBlockPos.y == blockPos.getY()
                 && sourceBlockPos.z == blockPos.getZ();
+    }
+
+    /**
+     * Visor's VR cursor has no double-click detection and always reports {@code false}, which
+     * since 1.21.11 is what decides whether a slot click gathers the stack - see {@link VRDoubleClick}.
+     */
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return this.doubleClick.dispatch(getScreen(), event, doubleClick, super::mouseClicked);
     }
 }

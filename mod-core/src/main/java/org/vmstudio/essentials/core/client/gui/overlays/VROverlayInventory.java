@@ -17,8 +17,9 @@ import org.vmstudio.visor.api.common.addon.VisorAddon;
 import org.vmstudio.visor.api.common.eventbus.listener.VREventHandler;
 import org.vmstudio.visor.api.common.eventbus.listener.VREventListener;
 import org.vmstudio.visor.api.common.player.VRPose;
+import org.vmstudio.essentials.core.client.gui.VRDoubleClick;
 import org.vmstudio.essentials.core.client.gui.screens.VRInvScreen;
-import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3f;
@@ -29,6 +30,8 @@ public class VROverlayInventory extends VROverlayScreenInScreen<VRInvScreen> imp
     public static final String ID = "inventory";
 
     protected final OverlayOptionsPose optionsPose;
+
+    private final VRDoubleClick doubleClick = new VRDoubleClick();
 
     public VROverlayInventory(@NotNull VisorAddon owner,
                               @NotNull String id) {
@@ -48,7 +51,6 @@ public class VROverlayInventory extends VROverlayScreenInScreen<VRInvScreen> imp
                 VisorAPI.client().getGuiManager().getGuiHeight()
         );
         init(
-                Minecraft.getInstance(),
                 getRequestedWidthScaled(),
                 getRequestedHeightScaled()
         );
@@ -111,13 +113,13 @@ public class VROverlayInventory extends VROverlayScreenInScreen<VRInvScreen> imp
 
         if (screen == null) {
             screen = new VRInvScreen(menu, minecraft.player.getInventory());
-            screen.init(minecraft, width, height);
+            screen.init(width, height);
         }else{
             boolean craftingAllowed = !overlayContainer.isEnabled();
             if (craftingAllowed != screen.isFullInventory()
                     || menu != screen.getMenu()) {
                 screen = new VRInvScreen(menu, minecraft.player.getInventory());
-                screen.init(minecraft, width, height);
+                screen.init(width, height);
             }
         }
 
@@ -301,5 +303,14 @@ public class VROverlayInventory extends VROverlayScreenInScreen<VRInvScreen> imp
 
                 )
         );
+    }
+
+    /**
+     * Visor's VR cursor has no double-click detection and always reports {@code false}, which
+     * since 1.21.11 is what decides whether a slot click gathers the stack - see {@link VRDoubleClick}.
+     */
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return this.doubleClick.dispatch(getScreen(), event, doubleClick, super::mouseClicked);
     }
 }

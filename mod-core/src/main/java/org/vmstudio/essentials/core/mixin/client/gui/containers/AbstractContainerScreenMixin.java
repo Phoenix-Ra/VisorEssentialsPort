@@ -60,8 +60,10 @@ public abstract class AbstractContainerScreenMixin <T extends AbstractContainerM
         super(title);
     }
 
+    // 1.21.6 split render() into renderContents/renderCarriedItem/renderSnapbackItem; the carried
+    // stack's "is there anything to draw" guard is still the second isEmpty() of its method
     @Redirect(
-            method = "render",
+            method = "renderCarriedItem",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;isEmpty()Z", ordinal = 1)
     )
     private boolean visorEssentials$noDraggingItem(ItemStack instance) {
@@ -130,23 +132,31 @@ public abstract class AbstractContainerScreenMixin <T extends AbstractContainerM
     /**
      * Since 1.21.2 the ghost recipe is drawn by {@code GhostSlots} from the slots' own
      * coordinates, so it has to be told which screen owns the slots it is about to paint.
+     * <p>
+     * This sits on {@code renderContents} rather than {@code render}: 1.21.6 split the slot pass
+     * out of {@code render}, and {@code AbstractRecipeBookScreen} - the crafting table, the three
+     * furnaces - overrides {@code render} to call {@code super.renderContents} directly, so
+     * {@code AbstractContainerScreen#render} never runs for exactly the screens that have a ghost
+     * recipe to draw. {@code renderContents} is on both paths and still encloses the whole slot
+     * pass, which is the only thing that reads this.
      */
-    @Inject(method = "render", at = @At("HEAD"))
+    @Inject(method = "renderContents", at = @At("HEAD"))
     private void visorEssentials$beginSlotRender(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci){
         VRSlotRenderContext.begin(this);
     }
 
-    @Inject(method = "render", at = @At("RETURN"))
+    @Inject(method = "renderContents", at = @At("RETURN"))
     private void visorEssentials$endSlotRender(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci){
         VRSlotRenderContext.end();
     }
 
-    @Redirect(method = "renderLabels", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)I",ordinal = 1))
-    private int visorEssentials$noInventoryTitle(GuiGraphics instance, Font font, Component text, int x, int y, int color, boolean dropShadow){
+    // GuiGraphics#drawString returns void since 1.21.6
+    @Redirect(method = "renderLabels", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)V",ordinal = 1))
+    private void visorEssentials$noInventoryTitle(GuiGraphics instance, Font font, Component text, int x, int y, int color, boolean dropShadow){
         if(visorEssentials$isVrContainer){
-            return 0;
+            return;
         }
-        return instance.drawString(this.font, text, x, y, color, dropShadow);
+        instance.drawString(this.font, text, x, y, color, dropShadow);
     }
 
     // Since 1.21.2 the slot loops walk menu.slots with a for-each instead of an index,
@@ -184,12 +194,19 @@ public abstract class AbstractContainerScreenMixin <T extends AbstractContainerM
     }
 
 
-    @Redirect(method = "render", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I"))
+    /**
+     * Where a snapped-back item flies to. Up to 1.21.4 the screen kept the target {@code Slot}
+     * itself and read its coordinates while drawing, so this pair of redirects sat on
+     * {@code render}; since 1.21.6 the destination is resolved to a {@code Vector2i} at the moment
+     * the drag is released and only that point is stored, so the same substitution has to happen
+     * here instead - otherwise the item animates back to the vanilla grid position.
+     */
+    @Redirect(method = "mouseReleased", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I"))
     private int visorEssentials$redirectSlotPos1(Slot instance){
         var vrSlot = visorEssentials$vrSlot(instance);
         return vrSlot != null ? vrSlot.vrPosX() : instance.x;
     }
-    @Redirect(method = "render", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;y:I"))
+    @Redirect(method = "mouseReleased", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;y:I"))
     private int visorEssentials$redirectSlotPos2(Slot instance){
         var vrSlot = visorEssentials$vrSlot(instance);
         return vrSlot != null ? vrSlot.vrPosY() : instance.y;
@@ -204,21 +221,21 @@ public abstract class AbstractContainerScreenMixin <T extends AbstractContainerM
      * whole call covers every read inside it, wherever the platform put them.
      */
     @Inject(method = "renderSlot", at = @At("HEAD"))
-    private void visorEssentials$offsetSlotToVRPos(GuiGraphics guiGraphics, Slot slot, CallbackInfo ci){
-        guiGraphics.pose().pushPose();
+    private void visorEssentials$offsetSlotToVRPos(GuiGraphics guiGraphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci){
+        guiGraphics.pose().pushMatrix();
         var vrSlot = visorEssentials$vrSlot(slot);
         if(vrSlot != null){
             guiGraphics.pose().translate(
                     (float) (vrSlot.vrPosX() - slot.x),
-                    (float) (vrSlot.vrPosY() - slot.y),
-                    0.0f
+                    (float) (vrSlot.vrPosY() - slot.y)
             );
         }
     }
 
+    // every exit, including the early return the quick-craft branch takes
     @Inject(method = "renderSlot", at = @At("RETURN"))
-    private void visorEssentials$restoreSlotPos(GuiGraphics guiGraphics, Slot slot, CallbackInfo ci){
-        guiGraphics.pose().popPose();
+    private void visorEssentials$restoreSlotPos(GuiGraphics guiGraphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci){
+        guiGraphics.pose().popMatrix();
     }
 
 

@@ -3,11 +3,11 @@ package org.vmstudio.essentials.core.mixin.client.gui.containers;
 import org.vmstudio.essentials.core.client.extensions.AbstractContainerScreenExtension;
 import org.vmstudio.essentials.core.common.VisorEssentials;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
 import net.minecraft.client.gui.screens.inventory.ItemCombinerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AnvilMenu;
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,12 +23,12 @@ public abstract class AnvilScreenMixin
         extends ItemCombinerScreen<AnvilMenu>
         implements AbstractContainerScreenExtension {
     @Unique
-    private ResourceLocation visorEssentials$VrTexture = McVersionUtils.newResourceLoc(
+    private Identifier visorEssentials$VrTexture = McVersionUtils.newResourceLoc(
             VisorEssentials.MOD_ID,
             "textures/gui/container/anvil.png"
     );
 
-    public AnvilScreenMixin(AnvilMenu menu, Inventory playerInventory, Component title, ResourceLocation menuResource) {
+    public AnvilScreenMixin(AnvilMenu menu, Inventory playerInventory, Component title, Identifier menuResource) {
         super(menu, playerInventory, title, menuResource);
     }
 
@@ -51,7 +51,7 @@ public abstract class AnvilScreenMixin
     private void visorEssentials$background(ItemCombinerScreen instance, GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY){
         if(visorEssentials$isVRContainer()) {
             guiGraphics.blit(
-                    RenderType::guiTextured, visorEssentials$VrTexture,
+                    RenderPipelines.GUI_TEXTURED, visorEssentials$VrTexture,
                     this.leftPos, this.topPos, 0.0F, 0.0F,
                     this.imageWidth, this.imageHeight, 256, 256
             );

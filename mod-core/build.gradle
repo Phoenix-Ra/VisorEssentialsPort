@@ -11,7 +11,7 @@ dependencies {
     modImplementation(libs.fabric.loader)
 
     // ---- LOCAL DEPENDENCY
-    // Visor has no published 1.21.4 artifact yet, so the released jar is kept in rootProject/libs
+    // Visor has no published 1.21.11 artifact yet, so the released jar is kept in rootProject/libs
     modApi(name: visorApiArtifact)
     // ----
 
