@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.MobEffectTextureManager;
 import net.minecraft.core.Holder;
@@ -21,6 +22,12 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Copy of the vanilla active-effect strip, which since 1.21.2 lives in
+ * {@code EffectsInInventory} instead of {@code EffectRenderingInventoryScreen}.
+ * It is kept as a screen base class so the strip can be shifted when the inventory panel is
+ * drawn in its simplified form, and so the screen knows whether any effect is on show.
+ */
 public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<AbstractContainerMenu> {
 
     private static final ResourceLocation EFFECT_BACKGROUND_LARGE_SPRITE =
@@ -98,9 +105,9 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
 
         for(MobEffectInstance mobEffectInstance : effects) {
             if (isSmall) {
-                guiGraphics.blitSprite(EFFECT_BACKGROUND_LARGE_SPRITE, renderX, i, 120, 32);
+                guiGraphics.blitSprite(RenderType::guiTextured, EFFECT_BACKGROUND_LARGE_SPRITE, renderX, i, 120, 32);
             } else {
-                guiGraphics.blitSprite(EFFECT_BACKGROUND_SMALL_SPRITE, renderX, i, 32, 32);
+                guiGraphics.blitSprite(RenderType::guiTextured, EFFECT_BACKGROUND_SMALL_SPRITE, renderX, i, 32, 32);
             }
 
             i += yOffset;
@@ -115,7 +122,7 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
         for(MobEffectInstance mobEffectInstance : effects) {
             Holder<MobEffect> mobEffect = mobEffectInstance.getEffect();
             TextureAtlasSprite textureAtlasSprite = mobEffectTextureManager.get(mobEffect);
-            guiGraphics.blit(renderX + (isSmall ? 6 : 7), i + 7, 0, 18, 18, textureAtlasSprite);
+            guiGraphics.blitSprite(RenderType::guiTextured, textureAtlasSprite, renderX + (isSmall ? 6 : 7), i + 7, 18, 18);
             i += yOffset;
         }
 
@@ -155,8 +162,6 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
         int j = this.width - i;
         return j >= 32;
     }
-
-
 
 
 

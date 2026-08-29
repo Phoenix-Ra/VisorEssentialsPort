@@ -3,6 +3,7 @@ package org.vmstudio.essentials.core.mixin.client.gui.containers;
 import org.vmstudio.essentials.core.client.extensions.AbstractContainerScreenExtension;
 import org.vmstudio.essentials.core.common.VisorEssentials;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
 import net.minecraft.client.gui.screens.inventory.ItemCombinerScreen;
 import net.minecraft.network.chat.Component;
@@ -49,7 +50,11 @@ public abstract class AnvilScreenMixin
     @Redirect(method = "renderBg", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/ItemCombinerScreen;renderBg(Lnet/minecraft/client/gui/GuiGraphics;FII)V"))
     private void visorEssentials$background(ItemCombinerScreen instance, GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY){
         if(visorEssentials$isVRContainer()) {
-            guiGraphics.blit(visorEssentials$VrTexture, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight);
+            guiGraphics.blit(
+                    RenderType::guiTextured, visorEssentials$VrTexture,
+                    this.leftPos, this.topPos, 0.0F, 0.0F,
+                    this.imageWidth, this.imageHeight, 256, 256
+            );
             this.renderErrorIcon(guiGraphics, this.leftPos, this.topPos);
             return;
         }

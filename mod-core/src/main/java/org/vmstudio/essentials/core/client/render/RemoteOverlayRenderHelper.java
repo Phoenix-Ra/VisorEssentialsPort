@@ -7,7 +7,7 @@ import com.mojang.math.Axis;
 import me.phoenixra.atumvr.api.misc.color.AtumColorImmutable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.CoreShaders;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -256,7 +256,8 @@ public class RemoteOverlayRenderHelper implements VREventListener {
         float b = color.getBlue();
         float a = color.getAlpha();
 
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        // 1.21.2 replaced the shader suppliers on GameRenderer with the CoreShaders registry
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
         BufferBuilder bufferBuilder = Tesselator.getInstance().begin(
                 VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR

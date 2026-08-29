@@ -92,8 +92,8 @@ subprojects {
 
 allprojects {
 
-    // Name of the Visor API jar inside rootProject/libs, resolved through the flatDir repository
-    ext.visorApiArtifact = "Visor-${libs.versions.visorApi.get()}+mc${libs.versions.minecraftVersion.get()}-api-fabric"
+    // Name of the Visor jar inside rootProject/libs, resolved through the flatDir repository
+    ext.visorApiArtifact = "Visor-${libs.versions.visorApi.get()}+mc${libs.versions.minecraftVersion.get()}-fabric"
 
     repositories {
         mavenCentral()

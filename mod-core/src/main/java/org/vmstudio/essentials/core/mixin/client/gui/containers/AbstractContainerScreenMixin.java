@@ -1,13 +1,12 @@
 package org.vmstudio.essentials.core.mixin.client.gui.containers;
 
 import org.vmstudio.essentials.core.client.EssentialsClientSettings;
-import org.vmstudio.essentials.core.common.VisorEssentials;
+import org.vmstudio.essentials.core.client.gui.VRSlotRenderContext;
 import org.vmstudio.visor.api.VisorAPI;
 import org.vmstudio.visor.api.client.gui.overlays.framework.screen.VROverlayScreenInScreen;
 import org.vmstudio.visor.api.client.gui.overlays.framework.template.VROverlayTemplateScreenInScreen;
 import org.vmstudio.essentials.core.client.gui.ContainerSlot;
 import org.vmstudio.essentials.core.client.extensions.AbstractContainerScreenExtension;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -20,6 +19,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -127,6 +127,20 @@ public abstract class AbstractContainerScreenMixin <T extends AbstractContainerM
         }
     }
 
+    /**
+     * Since 1.21.2 the ghost recipe is drawn by {@code GhostSlots} from the slots' own
+     * coordinates, so it has to be told which screen owns the slots it is about to paint.
+     */
+    @Inject(method = "render", at = @At("HEAD"))
+    private void visorEssentials$beginSlotRender(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci){
+        VRSlotRenderContext.begin(this);
+    }
+
+    @Inject(method = "render", at = @At("RETURN"))
+    private void visorEssentials$endSlotRender(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci){
+        VRSlotRenderContext.end();
+    }
+
     @Redirect(method = "renderLabels", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)I",ordinal = 1))
     private int visorEssentials$noInventoryTitle(GuiGraphics instance, Font font, Component text, int x, int y, int color, boolean dropShadow){
         if(visorEssentials$isVrContainer){
@@ -134,63 +148,40 @@ public abstract class AbstractContainerScreenMixin <T extends AbstractContainerM
         }
         return instance.drawString(this.font, text, x, y, color, dropShadow);
     }
-    @Redirect(
-            method = "render",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/core/NonNullList;size()I")
-    )
-    private int visorEssentials$redirectSlots1(NonNullList<?> instance) {
-        if(visorEssentials$hasVRSlots()){
-            return visorEssentials$vrSlots.size();
-        }
-        return instance.size();
-    }
-    @Redirect(
-            method = "render",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/core/NonNullList;get(I)Ljava/lang/Object;")
-    )
-    private Object visorEssentials$redirectSlots2(NonNullList<?> instance, int i) {
-        if(visorEssentials$hasVRSlots()){
-            return visorEssentials$vrSlots.get(i).parent();
-        }
-        return instance.get(i);
-    }
 
-
-
+    // Since 1.21.2 the slot loops walk menu.slots with a for-each instead of an index,
+    // and the render loop was split out into renderSlots/getHoveredSlot
     @Redirect(
-            method = "findSlot",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/core/NonNullList;size()I")
-    )
-    private int visorEssentials$redirectSlots3(NonNullList<Slot> instance) {
-        if(visorEssentials$hasVRSlots()){
-            return visorEssentials$vrSlots.size();
-        }
-        return instance.size();
-    }
-    @Redirect(
-            method = "findSlot",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/core/NonNullList;get(I)Ljava/lang/Object;")
-    )
-    private Object visorEssentials$redirectSlots4(NonNullList<Slot> instance, int i) {
-        if(visorEssentials$hasVRSlots()){
-            return visorEssentials$vrSlots.get(i).parent();
-        }
-        return instance.get(i);
-    }
-
-
-    @Redirect(
-            method = "mouseReleased", // or the method where the for-each is
+            method = "renderSlots",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/core/NonNullList;iterator()Ljava/util/Iterator;")
     )
-    private Iterator<Slot> visorEssentials$redirectSlots5(NonNullList<Slot> instance) {
+    private Iterator<Slot> visorEssentials$redirectSlots1(NonNullList<Slot> instance) {
+        return visorEssentials$slotIterator(instance);
+    }
+
+    @Redirect(
+            method = "getHoveredSlot",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/core/NonNullList;iterator()Ljava/util/Iterator;")
+    )
+    private Iterator<Slot> visorEssentials$redirectSlots2(NonNullList<Slot> instance) {
+        return visorEssentials$slotIterator(instance);
+    }
+
+    @Redirect(
+            method = "mouseReleased",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/core/NonNullList;iterator()Ljava/util/Iterator;")
+    )
+    private Iterator<Slot> visorEssentials$redirectSlots3(NonNullList<Slot> instance) {
+        return visorEssentials$slotIterator(instance);
+    }
+
+    @Unique
+    private Iterator<Slot> visorEssentials$slotIterator(NonNullList<Slot> instance){
         if(visorEssentials$hasVRSlots()){
             return visorEssentials$vrSlotsMap.keySet().iterator();
         }
         return instance.iterator();
     }
-
-
 
 
     @Redirect(method = "render", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I"))
@@ -205,15 +196,29 @@ public abstract class AbstractContainerScreenMixin <T extends AbstractContainerM
     }
 
 
-    @Redirect(method = "renderSlot", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I"))
-    private int visorEssentials$redirectSlotPos3(Slot instance){
-        var vrSlot = visorEssentials$vrSlot(instance);
-        return vrSlot != null ? vrSlot.vrPosX() : instance.x;
+    /**
+     * The slot is drawn shifted onto its VR position instead of rewriting the coordinates vanilla
+     * reads out of it. NeoForge splits the item drawing out of {@code renderSlot} into its own
+     * {@code renderSlotContents}, which reads {@code Slot#x}/{@code Slot#y} again - and those
+     * fields are final since 1.21.2, so they cannot simply be moved. Offsetting the pose for the
+     * whole call covers every read inside it, wherever the platform put them.
+     */
+    @Inject(method = "renderSlot", at = @At("HEAD"))
+    private void visorEssentials$offsetSlotToVRPos(GuiGraphics guiGraphics, Slot slot, CallbackInfo ci){
+        guiGraphics.pose().pushPose();
+        var vrSlot = visorEssentials$vrSlot(slot);
+        if(vrSlot != null){
+            guiGraphics.pose().translate(
+                    (float) (vrSlot.vrPosX() - slot.x),
+                    (float) (vrSlot.vrPosY() - slot.y),
+                    0.0f
+            );
+        }
     }
-    @Redirect(method = "renderSlot", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;y:I"))
-    private int visorEssentials$redirectSlotPos4(Slot instance){
-        var vrSlot = visorEssentials$vrSlot(instance);
-        return vrSlot != null ? vrSlot.vrPosY() : instance.y;
+
+    @Inject(method = "renderSlot", at = @At("RETURN"))
+    private void visorEssentials$restoreSlotPos(GuiGraphics guiGraphics, Slot slot, CallbackInfo ci){
+        guiGraphics.pose().popPose();
     }
 
 
@@ -224,6 +229,29 @@ public abstract class AbstractContainerScreenMixin <T extends AbstractContainerM
     }
     @Redirect(method = "isHovering(Lnet/minecraft/world/inventory/Slot;DD)Z", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;y:I"))
     private int visorEssentials$redirectSlotPos6(Slot instance){
+        var vrSlot = visorEssentials$vrSlot(instance);
+        return vrSlot != null ? vrSlot.vrPosY() : instance.y;
+    }
+
+    // 1.21.2 moved the hover highlight out of render() into its own two passes
+    @Redirect(method = "renderSlotHighlightBack", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I"))
+    private int visorEssentials$redirectSlotPos7(Slot instance){
+        var vrSlot = visorEssentials$vrSlot(instance);
+        return vrSlot != null ? vrSlot.vrPosX() : instance.x;
+    }
+    @Redirect(method = "renderSlotHighlightBack", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;y:I"))
+    private int visorEssentials$redirectSlotPos8(Slot instance){
+        var vrSlot = visorEssentials$vrSlot(instance);
+        return vrSlot != null ? vrSlot.vrPosY() : instance.y;
+    }
+
+    @Redirect(method = "renderSlotHighlightFront", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I"))
+    private int visorEssentials$redirectSlotPos9(Slot instance){
+        var vrSlot = visorEssentials$vrSlot(instance);
+        return vrSlot != null ? vrSlot.vrPosX() : instance.x;
+    }
+    @Redirect(method = "renderSlotHighlightFront", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;y:I"))
+    private int visorEssentials$redirectSlotPos10(Slot instance){
         var vrSlot = visorEssentials$vrSlot(instance);
         return vrSlot != null ? vrSlot.vrPosY() : instance.y;
     }
@@ -258,6 +286,11 @@ public abstract class AbstractContainerScreenMixin <T extends AbstractContainerM
     @Override
     public @NotNull List<ContainerSlot> visorEssentials$getVRSlots() {
         return visorEssentials$vrSlots == null ? List.of() : visorEssentials$vrSlots;
+    }
+
+    @Override
+    public @Nullable ContainerSlot visorEssentials$getVRSlot(@NotNull Slot slot) {
+        return visorEssentials$vrSlot(slot);
     }
 
 

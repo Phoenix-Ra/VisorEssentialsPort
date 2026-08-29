@@ -8,16 +8,16 @@ import org.vmstudio.essentials.core.common.VisorEssentials;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.recipebook.CraftingRecipeBookComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.*;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.display.RecipeDisplay;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.vmstudio.visor.api.client.gui.GuiTexture;
@@ -47,7 +47,12 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
     public static final int MIN_CANVAS_HEIGHT =
             IMAGE_HEIGHT + 2 * (RecipeBookComponent.IMAGE_HEIGHT + RECIPE_BOOK_GAP);
 
-    private final RecipeBookComponent recipeBookComponent = new VRRecipeBookComponent();
+    /**
+     * Since 1.21.2 the component is bound to its menu at construction time and is only defined for
+     * crafting menus, so it stays null while the panel shows a container's menu instead.
+     */
+    @Nullable
+    private final CraftingRecipeBookComponent recipeBookComponent;
     private boolean recipeBookAvailable;
 
     private float xMouse;
@@ -58,6 +63,9 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
     public VRInvScreen(AbstractContainerMenu menu,
                        Inventory inventory) {
         super(menu,  inventory, Component.literal(""));
+        this.recipeBookComponent = menu instanceof AbstractCraftingMenu craftingMenu
+                ? new CraftingRecipeBookComponent(craftingMenu)
+                : null;
         this.titleLabelX = 97;
         this.imageWidth = hasOffhandSlot() ? 278 : 258;
         this.imageHeight = IMAGE_HEIGHT;
@@ -168,8 +176,7 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
         super.init();
         // [-- Modified: creative-screen switch removed for VR,
         // recipe book only available while the crafting grid is shown
-        recipeBookAvailable = fullInventory
-                && this.menu instanceof RecipeBookMenu<?, ?>;
+        recipeBookAvailable = fullInventory && this.recipeBookComponent != null;
         if (!recipeBookAvailable) {
             return;
         }
@@ -183,8 +190,7 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
                 2 * (bookLeft + 86) + RecipeBookComponent.IMAGE_WIDTH,
                 2 * bookTop + RecipeBookComponent.IMAGE_HEIGHT,
                 this.minecraft,
-                false,
-                (RecipeBookMenu<?, ?>) this.menu
+                false
         );
         // button placed under the 2x2 crafting grid
         int xOffset = hasOffhandSlot() ? 20 : 0;
@@ -222,16 +228,29 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         if (recipeBookAvailable) {
             this.recipeBookComponent.render(guiGraphics, mouseX, mouseY, partialTick);
-            this.recipeBookComponent.renderGhostRecipe(guiGraphics, this.leftPos, this.topPos, false, partialTick);
         }
         this.renderTooltip(guiGraphics, mouseX, mouseY);
         if (recipeBookAvailable) {
-            this.recipeBookComponent.renderTooltip(guiGraphics, this.leftPos, this.topPos, mouseX, mouseY);
+            this.recipeBookComponent.renderTooltip(guiGraphics, mouseX, mouseY, this.hoveredSlot);
         }
         // --]
 
         this.xMouse = (float)mouseX;
         this.yMouse = (float)mouseY;
+    }
+
+    /**
+     * Since 1.21.2 the ghost recipe is drawn as part of the slot pass, from the slots' own
+     * coordinates - same place vanilla's {@code AbstractRecipeBookScreen} puts it, which is what
+     * keeps it inside the VR slot layout.
+     */
+    @Override
+    protected void renderSlots(GuiGraphics guiGraphics) {
+        super.renderSlots(guiGraphics);
+        if (recipeBookAvailable) {
+            // the 2x2 grid uses the small result slot, like the vanilla inventory screen
+            this.recipeBookComponent.renderGhostRecipe(guiGraphics, false);
+        }
     }
 
     /**
@@ -362,11 +381,16 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
         }
     }
 
+    /**
+     * Since 1.21.2 the ghost recipe reaches the screen as a {@link RecipeDisplay} instead of the
+     * screen handing out its book component.
+     */
     @Override
-    public RecipeBookComponent getRecipeBookComponent() {
-        return this.recipeBookComponent;
+    public void fillGhostRecipe(RecipeDisplay recipeDisplay) {
+        if (recipeBookAvailable) {
+            this.recipeBookComponent.fillGhostRecipe(recipeDisplay);
+        }
     }
-
 
 
     private boolean isRecipeBookOpen() {
@@ -402,45 +426,4 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
         }
         return imageHeight;
     }
-
-    /**
-     * Vanilla component records the ghost recipe ("hint") positions
-     * from raw Slot#x/y, which don't match the VR slot layout - remap them
-     */
-    private class VRRecipeBookComponent extends RecipeBookComponent {
-
-        @Override
-        public void setupGhostRecipe(RecipeHolder<?> recipe, List<Slot> slots) {
-            if (!recipeBookAvailable) {
-                return;
-            }
-            ItemStack resultStack = recipe.value().getResultItem(this.minecraft.level.registryAccess());
-            this.ghostRecipe.setRecipe(recipe);
-            addGhostIngredient(Ingredient.of(resultStack), slots.get(0));
-            this.placeRecipe(this.menu.getGridWidth(), this.menu.getGridHeight(), this.menu.getResultSlotIndex(), recipe, recipe.value().getIngredients().iterator(), 0);
-        }
-
-        @Override
-        public void addItemToSlot(Ingredient ingredient, int slotIndex, int maxAmount, int gridX, int gridY) {
-            if (!ingredient.isEmpty()) {
-                addGhostIngredient(ingredient, this.menu.slots.get(slotIndex));
-            }
-        }
-
-        private void addGhostIngredient(Ingredient ingredient, Slot slot) {
-            for (ContainerSlot vrSlot : visorEssentials$getVRSlots()) {
-                if (vrSlot.parent() == slot) {
-                    this.ghostRecipe.addIngredient(ingredient, vrSlot.vrPosX(), vrSlot.vrPosY());
-                    return;
-                }
-            }
-            this.ghostRecipe.addIngredient(ingredient, slot.x, slot.y);
-        }
-    }
-
-
-
-
-
-
 }

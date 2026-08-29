@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.vmstudio.essentials.core.common.VisorEssentials;
 
@@ -21,12 +20,13 @@ public abstract class BowItemMixin {
     @Unique
     private static final ThreadLocal<Float> visor$releasingTension = new ThreadLocal<>();
 
+    // 1.21.2: releaseUsing reports whether the item was actually released, so it returns boolean
     @Inject(method = "releaseUsing", at = @At("HEAD"))
     private void visorEssentials$captureReleaser(ItemStack stack,
                                                  Level level,
                                                  LivingEntity entity,
                                                  int timeCharged,
-                                                 CallbackInfo ci) {
+                                                 CallbackInfoReturnable<Boolean> cir) {
         if (entity instanceof ServerPlayer player) {
             var essentialsPlayer = VisorEssentials.SERVER.getPlayer(player.getUUID());
             if(essentialsPlayer == null) {
@@ -46,7 +46,7 @@ public abstract class BowItemMixin {
                                                Level level,
                                                LivingEntity entity,
                                                int timeCharged,
-                                               CallbackInfo ci) {
+                                               CallbackInfoReturnable<Boolean> cir) {
         visor$releasingTension.remove();
     }
 

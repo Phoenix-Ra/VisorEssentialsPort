@@ -10,11 +10,12 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.core.BlockPos;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.CoreShaders;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -130,7 +131,7 @@ public class BowAimCrosshairRenderer implements VREventListener {
                                 boolean hitSomething) {
         float light = MC.level.getMaxLocalRawBrightness(
                 BlockPos.containing(renderPos)
-        ) / (float) MC.level.getMaxLightLevel();
+        ) / (float) Level.MAX_BRIGHTNESS;
         float brightness = Math.max(light, MIN_LIGHT);
         if (!hitSomething) {
             brightness *= MISS_BRIGHTNESS;
@@ -172,7 +173,8 @@ public class BowAimCrosshairRenderer implements VREventListener {
         RenderSystem.disableCull();
 
         RenderSystem.setShaderTexture(0, ICONS_LOC);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+        // 1.21.2 replaced the shader suppliers on GameRenderer with the CoreShaders registry
+        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
 
         poseStack.pushPose();
         poseStack.translate(
