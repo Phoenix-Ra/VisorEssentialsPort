@@ -1,5 +1,5 @@
 modLoader = "javafml"
-loaderVersion = "[61,)"
+loaderVersion = "[64,)"
 license = "LGPL-3.0-only"
 
 [[mods]]
@@ -24,13 +24,13 @@ side = "BOTH"
 [[dependencies.visor_essentials]]
 modId = "forge"
 mandatory = true
-versionRange = "[61,)"
+versionRange = "[62,)"
 ordering = "AFTER"
 side = "BOTH"
 
 [[dependencies.visor_essentials]]
 modId = "minecraft"
 mandatory = true
-versionRange = "[1.21.11]"
+versionRange = "[26.1, 26.2)"
 ordering = "AFTER"
 side = "BOTH"

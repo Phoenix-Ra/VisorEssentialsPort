@@ -9,6 +9,13 @@ architectury {
 
 loom {
     accessWidenerPath = project(":mod-core").file("src/main/resources/visor_essentials.accesswidener")
+    // PORT-26.1: replaces `remapJar { injectAccessWidener = true }`
+    injectAccessWidener(tasks.named('shadowJar'))
+    // PORT-26.1: remapJar also nested the `include` jars (the fabric-api modules) into the jar it
+    // produced. loom-no-remap only wires that nesting onto the plain `jar` task - now the
+    // unshipped -dev artifact - so shadowJar would go out with no META-INF/jars. Nest the same
+    // configuration into shadowJar explicitly (public loom DSL; runs as a doLast).
+    nestJars(tasks.named('shadowJar'), configurations.named('include'))
 }
 
 configurations {
@@ -21,24 +28,26 @@ configurations {
 version = version+"+mc"+libs.versions.minecraftVersion.get()+"-fabric"
 
 dependencies {
-    compileOnly(project(path: ':mod-core', configuration: 'namedElements'))
+    // PORT-26.1: the `namedElements` configuration no longer exists - there is no named namespace
+    // to publish a variant for - so mod-core is consumed as a plain project dependency.
+    compileOnly(project(':mod-core'))
 
 
 
     shadowCommon(project(path: ":mod-core", configuration: "transformProductionFabric")) { transitive false }
-    common(project(path: ":mod-core", configuration: "namedElements")) { transitive false }
+    common(project(':mod-core')) { transitive false }
 
 
     String fabricApiVersion = "${libs.versions.fabric.api.get()}+${libs.versions.minecraftVersion.get()}";
 
-    modImplementation(libs.fabric.loader)
-    modApi "net.fabricmc.fabric-api:fabric-api:$fabricApiVersion"
+    implementation(libs.fabric.loader)
+    api "net.fabricmc.fabric-api:fabric-api:$fabricApiVersion"
 
 
-    include(modImplementation(fabricApi.module("fabric-resource-loader-v0",  fabricApiVersion)))
+    include(implementation(fabricApi.module("fabric-resource-loader-v0",  fabricApiVersion)))
 
-    include(modImplementation(fabricApi.module("fabric-api-base",  fabricApiVersion)))
-    include(modImplementation(fabricApi.module("fabric-command-api-v2",  fabricApiVersion)))
+    include(implementation(fabricApi.module("fabric-api-base",  fabricApiVersion)))
+    include(implementation(fabricApi.module("fabric-command-api-v2",  fabricApiVersion)))
 
 
 
@@ -63,15 +72,16 @@ shadowJar {
     configurations = [
             project.configurations.shadowCommon
     ]
-    archiveClassifier.set("dev-shadow")
+    // PORT-26.1: shadowJar is the shipped artifact now, so it takes the empty classifier that
+    // remapJar used to own.
+    archiveClassifier.set("")
 
 }
 
-remapJar {
-    injectAccessWidener = true
-    input.set shadowJar.archiveFile
-    dependsOn shadowJar
-    archiveClassifier.set('')
+// PORT-26.1: loom-no-remap has no remapJar task - nothing needs remapping any more - so
+// shadowJar is now the final artifact and `jar` steps aside to the dev classifier.
+jar {
+    archiveClassifier.set("dev")
 }
 
 sourcesJar {

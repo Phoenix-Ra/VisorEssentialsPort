@@ -2,8 +2,6 @@ package org.vmstudio.essentials.core.mixin.client.gui.containers;
 
 import org.vmstudio.essentials.core.client.extensions.AbstractContainerScreenExtension;
 import org.vmstudio.essentials.core.common.VisorEssentials;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
 import net.minecraft.client.gui.screens.inventory.ItemCombinerScreen;
 import net.minecraft.network.chat.Component;
@@ -14,7 +12,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 
@@ -47,20 +44,16 @@ public abstract class AnvilScreenMixin
         visorEssentials$setEdgeHeight(imageHeight);
     }
 
-    @Redirect(method = "renderBg", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/ItemCombinerScreen;renderBg(Lnet/minecraft/client/gui/GuiGraphics;FII)V"))
-    private void visorEssentials$background(ItemCombinerScreen instance, GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY){
-        if(visorEssentials$isVRContainer()) {
-            guiGraphics.blit(
-                    RenderPipelines.GUI_TEXTURED, visorEssentials$VrTexture,
-                    this.leftPos, this.topPos, 0.0F, 0.0F,
-                    this.imageWidth, this.imageHeight, 256, 256
-            );
-            this.renderErrorIcon(guiGraphics, this.leftPos, this.topPos);
-            return;
-        }
-        super.renderBg(guiGraphics, partialTick, mouseX, mouseY);
-
+    /**
+     * PORT-26.1: was a {@code @Redirect} of the inherited {@code ItemCombinerScreen#renderBg} call.
+     * The panel blit now lives behind {@link org.vmstudio.essentials.core.mixin.client.gui.containers.ItemCombinerScreenMixin},
+     * which asks for the texture here - see that class for why the redirect had to move.
+     */
+    @Override
+    public Identifier visorEssentials$getVRBackgroundTexture() {
+        return visorEssentials$VrTexture;
     }
+
     @Override
     public boolean visorEssentials$supportsVRContainer() {
         return true;

@@ -24,14 +24,14 @@ side = "BOTH"
 [[dependencies.visor_essentials]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21.11,)"
+versionRange = "[26.1.0.1-beta,)"
 ordering = "AFTER"
 side = "BOTH"
 
 [[dependencies.visor_essentials]]
 modId = "minecraft"
 type = "required"
-versionRange = "[1.21.11]"
+versionRange = "[26.1, 26.2)"
 ordering = "AFTER"
 side = "BOTH"
 

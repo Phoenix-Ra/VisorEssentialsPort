@@ -1,7 +1,7 @@
 package org.vmstudio.essentials.core.mixin.client.gui.containers;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractMountInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.HorseInventoryScreen;
@@ -64,7 +64,9 @@ public abstract class AbstractMountInventoryScreenMixin<T extends AbstractMountI
         imageHeight = 88;
     }
 
-    @Inject(method = "render", at = @At("TAIL"))
+    // PORT-26.1: render -> extractRenderState (the GUI pass became render-state extraction).
+    // This class still declares it, so the hook keeps its original home.
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void visorEssentials$updateEdges(CallbackInfo ci){
         visorEssentials$setEdgeX(leftPos);
         visorEssentials$setEdgeY(topPos);
@@ -72,8 +74,8 @@ public abstract class AbstractMountInventoryScreenMixin<T extends AbstractMountI
         visorEssentials$setEdgeHeight(imageHeight);
     }
 
-    @Redirect(method = "renderBg", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIII)V", ordinal = 0))
-    private void visorEssentials$background(GuiGraphics instance, RenderPipeline pipeline, Identifier atlasLocation, int x, int y, float uOffset, float vOffset, int uWidth, int vHeight, int textureWidth, int textureHeight){
+    @Redirect(method = "extractBackground", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIII)V", ordinal = 0))
+    private void visorEssentials$background(GuiGraphicsExtractor instance, RenderPipeline pipeline, Identifier atlasLocation, int x, int y, float uOffset, float vOffset, int uWidth, int vHeight, int textureWidth, int textureHeight){
         instance.blit(
                 pipeline,
                 visorEssentials$isVRContainer() ? visorEssentials$VrTexture : atlasLocation,

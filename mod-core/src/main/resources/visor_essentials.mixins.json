@@ -22,6 +22,7 @@
     "client.gui.containers.GhostSlotsMixin",
     "client.gui.containers.GrindstoneScreenMixin",
     "client.gui.containers.HopperScreenMixin",
+    "client.gui.containers.ItemCombinerScreenMixin",
     "client.gui.containers.LoomScreenMixin",
     "client.gui.containers.MerchantScreenMixin",
     "client.gui.containers.ShulkerBoxScreenMixin",

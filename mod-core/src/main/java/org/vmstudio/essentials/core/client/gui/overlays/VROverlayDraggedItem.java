@@ -1,11 +1,11 @@
 package org.vmstudio.essentials.core.client.gui.overlays;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3f;
@@ -62,7 +62,7 @@ public class VROverlayDraggedItem extends VROverlayScreen
 
 
     @Override
-    protected void onRender(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+    protected void onRender(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
         renderFloatingItem(
                 guiGraphics,
                 minecraft.player.containerMenu.getCarried(),
@@ -142,22 +142,24 @@ public class VROverlayDraggedItem extends VROverlayScreen
                 this.minecraft.gameMode.handleCreativeModeItemDrop(itemstack5);
             }
         }else {
-            this.minecraft.gameMode.handleInventoryMouseClick(
+            // PORT-26.1: handleInventoryMouseClick -> handleContainerInput, following
+            // ClickType -> ContainerInput. Same parameters, same meaning.
+            this.minecraft.gameMode.handleContainerInput(
                     minecraft.player.containerMenu.containerId,
-                    -999, i, ClickType.PICKUP, this.minecraft.player
+                    -999, i, ContainerInput.PICKUP, this.minecraft.player
             );
         }
         return true;
     }
 
 
-    private void renderFloatingItem(GuiGraphics guiGraphics,
+    private void renderFloatingItem(GuiGraphicsExtractor guiGraphics,
                                     ItemStack itemStack,
                                     int posX, int posY,
                                     String string) {
         guiGraphics.pose().pushMatrix();
-        guiGraphics.renderItem(itemStack, posX, posY);
-        guiGraphics.renderItemDecorations(
+        guiGraphics.item(itemStack, posX, posY);
+        guiGraphics.itemDecorations(
                 this.font,
                 itemStack,
                 posX, posY, string

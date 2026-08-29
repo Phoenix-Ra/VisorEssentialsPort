@@ -11,6 +11,13 @@ loom {
 
     // NeoForge reads mixin configs from neoforge.mods.toml instead of the jar manifest,
     // so there is no mixinConfig block here - see [[mixins]] in META-INF/neoforge.mods.toml
+
+    // PORT-26.1: turns the bundled visor_essentials.accesswidener into
+    // META-INF/accesstransformer.cfg. Replaces `remapJar { atAccessWideners.add ... }`, which
+    // no longer exists.
+    neoForge {
+        convertAccessWideners(tasks.named('shadowJar'), loom.accessWidenerPath.get().asFile.name)
+    }
 }
 
 configurations {
@@ -30,7 +37,8 @@ version = version+"+mc"+libs.versions.minecraftVersion.get()+"-neoforge"
 
 dependencies {
     shadowCommon(project(path: ":mod-core", configuration: "transformProductionNeoForge")) { transitive = false }
-    common(project(path: ":mod-core", configuration: "namedElements")) { transitive false }
+    // PORT-26.1: `namedElements` is gone with loom-no-remap; plain project dependency instead.
+    common(project(':mod-core')) { transitive false }
 
 
     //
@@ -38,7 +46,7 @@ dependencies {
 
     //mixin extras
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${libs.versions.mixinExtras.get()}"))
-    compileOnly(project(path: ':mod-core', configuration: 'namedElements'))
+    compileOnly(project(':mod-core'))
 
 }
 
@@ -61,15 +69,17 @@ shadowJar {
             project.configurations.shadowCommon,
             project.configurations.bundle
     ]
-    archiveClassifier.set("dev-shadow")
+    // PORT-26.1: shadowJar is the shipped artifact now, so it takes the empty classifier that
+    // remapJar used to own.
+    archiveClassifier.set("")
 
 
 }
 
-remapJar {
-    input.set shadowJar.archiveFile
-    dependsOn shadowJar
-    archiveClassifier.set('')
+// PORT-26.1: loom-no-remap has no remapJar task - nothing needs remapping any more - so
+// shadowJar is now the final artifact and `jar` steps aside to the dev classifier.
+jar {
+    archiveClassifier.set("dev")
 }
 
 sourcesJar {

@@ -5,8 +5,8 @@ import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.ComponentRenderUtils;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
@@ -58,13 +58,29 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
         super(menu, inventory, component);
     }
 
-    @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        this.renderEffects(guiGraphics, mouseX, mouseY);
+    /**
+     * PORT-26.1: {@code imageWidth}/{@code imageHeight} became final, and 26.1 added the
+     * {@code AbstractContainerScreen(menu, inventory, title, width, height)} overload for screens
+     * that want a panel size other than the 176x166 default. Subclasses that know their size up
+     * front pass it through here instead of assigning the fields after construction.
+     */
+    public VRInvEffectInvScreen(AbstractContainerMenu menu,
+                                Inventory inventory,
+                                Component component,
+                                int imageWidth,
+                                int imageHeight) {
+        super(menu, inventory, component, imageWidth, imageHeight);
     }
 
-    private void renderEffects(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    // PORT-26.1: render -> extractRenderState, and vanilla's own strip (EffectsInInventory)
+    // renamed its helpers render* -> extract* in the same pass; this copy follows it.
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+        this.extractEffects(guiGraphics, mouseX, mouseY);
+    }
+
+    private void extractEffects(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         int startPos = this.leftPos + this.imageWidth + 2;
         // [-- Modified
         startPos += fullInventory ? 0 : 36;
@@ -85,12 +101,12 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
         if (collection.size() > 5) {
             rowHeight = 132 / (collection.size() - 1);
         }
-        this.renderEffects(guiGraphics, collection, startPos, rowHeight, mouseX, mouseY, maxWidth);
+        this.extractEffects(guiGraphics, collection, startPos, rowHeight, mouseX, mouseY, maxWidth);
     }
 
 
     //---Nothing modified below
-    private void renderEffects(GuiGraphics guiGraphics,
+    private void extractEffects(GuiGraphicsExtractor guiGraphics,
                                Collection<MobEffectInstance> effects,
                                int x, int y,
                                int mouseX, int mouseY,
@@ -103,8 +119,8 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
             boolean ambient = mobEffectInstance.isAmbient();
             Component name = this.getEffectName(mobEffectInstance);
             Component duration = MobEffectUtil.formatDuration(mobEffectInstance, 1.0F, this.tickrate());
-            int width = this.renderBackground(guiGraphics, font, name, duration, x, i, ambient, minWidth);
-            this.renderText(guiGraphics, name, duration, font, x, i, width, y, mouseX, mouseY);
+            int width = this.extractBackground(guiGraphics, font, name, duration, x, i, ambient, minWidth);
+            this.extractText(guiGraphics, name, duration, font, x, i, width, y, mouseX, mouseY);
             guiGraphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
                     Gui.getMobEffectSprite(mobEffectInstance.getEffect()),
@@ -114,7 +130,7 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
         }
     }
 
-    private int renderBackground(GuiGraphics guiGraphics, Font font,
+    private int extractBackground(GuiGraphicsExtractor guiGraphics, Font font,
                                  Component text, Component duration,
                                  int x, int y, boolean ambient, int minWidth) {
         int textWidth = TEXT_X_OFFSET + font.width(text) + SPACING;
@@ -128,7 +144,7 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
         return width;
     }
 
-    private void renderText(GuiGraphics guiGraphics, Component effect, Component name, Font font,
+    private void extractText(GuiGraphicsExtractor guiGraphics, Component effect, Component name, Font font,
                             int x, int y, int width, int height, int mouseX, int mouseY) {
         int textX = x + TEXT_X_OFFSET;
         int textY = y + SPACING;
@@ -137,10 +153,10 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
         if (textWidth > 0) {
             boolean overflows = font.width(effect) > textWidth;
             FormattedCharSequence label = overflows
-                    ? StringWidget.clipText(effect, font, textWidth)
+                    ? ComponentRenderUtils.clipText(effect, font, textWidth)
                     : effect.getVisualOrderText();
-            guiGraphics.drawString(font, label, textX, textY, -1);
-            guiGraphics.drawString(font, name, textX, textY + 9, -8355712);
+            guiGraphics.text(font, label, textX, textY, -1);
+            guiGraphics.text(font, name, textX, textY + 9, -8355712);
             clipped = overflows;
         } else {
             clipped = true;

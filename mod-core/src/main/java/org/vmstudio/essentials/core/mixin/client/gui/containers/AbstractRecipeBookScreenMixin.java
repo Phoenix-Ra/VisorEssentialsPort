@@ -37,7 +37,9 @@ public abstract class AbstractRecipeBookScreenMixin<T extends RecipeBookMenu>
         super(menu, playerInventory, title);
     }
 
-    @Inject(method = "render", at = @At("TAIL"))
+    // PORT-26.1: render -> extractRenderState (the GUI pass became render-state extraction).
+    // This class still declares it, so the hook keeps its original home.
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void visorEssentials$updateEdges(CallbackInfo ci) {
         if (recipeBookComponent.isVisible() && !this.widthTooNarrow) {
             visorEssentials$setEdgeX(-1);

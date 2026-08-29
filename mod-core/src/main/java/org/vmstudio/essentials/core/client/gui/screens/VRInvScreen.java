@@ -5,7 +5,7 @@ import org.vmstudio.essentials.core.client.gui.ContainerSlot;
 import org.vmstudio.essentials.core.client.gui.overlays.VROverlayContainer;
 import org.vmstudio.essentials.core.client.extensions.AbstractContainerScreenExtension;
 import org.vmstudio.essentials.core.common.VisorEssentials;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.recipebook.CraftingRecipeBookComponent;
@@ -60,13 +60,14 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
 
     public VRInvScreen(AbstractContainerMenu menu,
                        Inventory inventory) {
-        super(menu,  inventory, Component.literal(""));
+        // PORT-26.1: imageWidth/imageHeight are final now, so the panel size goes through the
+        // AbstractContainerScreen(menu, inventory, title, width, height) overload 26.1 added
+        // instead of being assigned afterwards. Both values were already constants of the screen.
+        super(menu, inventory, Component.literal(""), hasOffhandSlot() ? 278 : 258, IMAGE_HEIGHT);
         this.recipeBookComponent = menu instanceof AbstractCraftingMenu craftingMenu
                 ? new CraftingRecipeBookComponent(craftingMenu)
                 : null;
         this.titleLabelX = 97;
-        this.imageWidth = hasOffhandSlot() ? 278 : 258;
-        this.imageHeight = IMAGE_HEIGHT;
         visorEssentials$setVRContainer(true);
     }
 
@@ -219,21 +220,29 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
         // --]
     }
 
+    // PORT-26.1: render -> extractRenderState on Screen, and RecipeBookComponent renamed its
+    // whole render* family to extract* with it.
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         // [-- Modified: no narrow-screen mode - the book always fits below,
         // recipe book calls guarded by availability
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
         if (recipeBookAvailable) {
             // 1.21.6 batches GUI draws per stratum instead of painting them in submission order,
             // so "the book sits on top of the panel" has to be stated rather than implied by
             // drawing it last - vanilla's AbstractRecipeBookScreen opens a stratum here too.
             guiGraphics.nextStratum();
-            this.recipeBookComponent.render(guiGraphics, mouseX, mouseY, partialTick);
+            this.recipeBookComponent.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
         }
-        this.renderTooltip(guiGraphics, mouseX, mouseY);
+        // PORT-26.1: the explicit this.renderTooltip(...) that stood here is gone.
+        // AbstractContainerScreen#render used to be contents + carriedItem + snapbackItem only, so
+        // the slot tooltip had to be asked for separately; extractRenderState added extractTooltip
+        // as a fourth step, and super already ran it above. Tooltips are deferred to the end of the
+        // frame (Screen#extractRenderStateWithTooltipAndSubtitles flushes them), so where in this
+        // method it is queued does not change what is drawn - only that the book's own tooltip,
+        // still queued after, keeps overriding the slot one exactly as before.
         if (recipeBookAvailable) {
-            this.recipeBookComponent.renderTooltip(guiGraphics, mouseX, mouseY, this.hoveredSlot);
+            this.recipeBookComponent.extractTooltip(guiGraphics, mouseX, mouseY, this.hoveredSlot);
         }
         // --]
 
@@ -247,27 +256,28 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
      * keeps it inside the VR slot layout.
      */
     @Override
-    protected void renderSlots(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        super.renderSlots(guiGraphics, mouseX, mouseY);
+    protected void extractSlots(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
+        super.extractSlots(guiGraphics, mouseX, mouseY);
         if (recipeBookAvailable) {
             // the 2x2 grid uses the small result slot, like the vanilla inventory screen
-            this.recipeBookComponent.renderGhostRecipe(guiGraphics, false);
+            this.recipeBookComponent.extractGhostRecipe(guiGraphics, false);
         }
     }
 
     /**
-     * Since 1.20.2 the screen background is painted from {@link net.minecraft.client.gui.screens.Screen#render},
-     * and {@code AbstractContainerScreen} tints the whole canvas before drawing {@link #renderBg}.
-     * Inside a VR overlay only the panel itself should be drawn, so the tint is skipped.
+     * Only the panel itself is drawn, never the tint or the blur behind it - inside a VR overlay
+     * there is no screen to darken.
+     * <p>
+     * Up to 1.21.11 that took two methods: {@code renderBackground} was overridden to drop
+     * {@code Screen}'s tint and call {@code renderBg} directly, and {@code renderBg} painted the
+     * panel. PORT-26.1: {@code renderBg} is gone and {@code AbstractContainerScreen} no longer
+     * overrides the background at all - every screen now paints its panel from
+     * {@code extractBackground} and reaches the tint through {@code super}. The two collapse into
+     * this single override, which simply never calls {@code super}. Note the parameter order
+     * changed with the merge: {@code (gui, partialTick, mouseX, mouseY)} -> {@code (gui, mouseX, mouseY, partialTick)}.
      */
     @Override
-    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBg(guiGraphics, partialTick, mouseX, mouseY);
-    }
-
-
-    @Override
-    protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
+    public void extractBackground(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         int i = this.leftPos;
         int j = this.topPos;
 
@@ -287,7 +297,7 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
             // outside and clipped the whole model away. 1.21.6 moved the model onto the queued
             // picture-in-picture path, which carries its own bounds and only scissors when a
             // scissor is actually pushed, so the vanilla helper is usable directly again.
-            InventoryScreen.renderEntityInInventoryFollowsMouse(
+            InventoryScreen.extractEntityInInventoryFollowsMouse(
                     guiGraphics,
                     i + 26, j + 8, i + 75, j + 78,
                     30, 0.0625F,
@@ -328,7 +338,7 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
         return this.recipeBookComponent.hasClickedOutside(mouseX, mouseY, this.leftPos, this.topPos, this.imageWidth, this.imageHeight) && bl;
     }
 
-    protected void slotClicked(Slot slot, int slotId, int mouseButton, ClickType type) {
+    protected void slotClicked(Slot slot, int slotId, int mouseButton, ContainerInput type) {
         super.slotClicked(slot, slotId, mouseButton, type);
         if (recipeBookAvailable) {
             this.recipeBookComponent.slotClicked(slot);

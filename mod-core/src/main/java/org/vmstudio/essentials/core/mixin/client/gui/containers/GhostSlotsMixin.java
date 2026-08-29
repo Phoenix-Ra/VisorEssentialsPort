@@ -20,13 +20,14 @@ import java.util.function.BiConsumer;
  * The drawing itself happens inside a lambda, which cannot be targeted portably across loaders,
  * so the slot handed to that lambda is swapped instead: the map walk is wrapped and every slot
  * is replaced by its VR stand-in. The map keys are untouched, so the ghost tooltip lookup in
- * {@code renderTooltip} still finds the hovered slot.
+ * {@code extractTooltip} still finds the hovered slot.
  */
 @Mixin(GhostSlots.class)
 public abstract class GhostSlotsMixin {
 
     @Redirect(
-            method = "render",
+            // PORT-26.1: GhostSlots.render -> extractRenderState; the map walk is unchanged.
+            method = "extractRenderState",
             at = @At(value = "INVOKE",
                     target = "Lit/unimi/dsi/fastutil/objects/Reference2ObjectMap;forEach(Ljava/util/function/BiConsumer;)V")
     )

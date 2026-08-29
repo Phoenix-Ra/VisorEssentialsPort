@@ -1,7 +1,7 @@
 package org.vmstudio.essentials.core.client.gui.screens;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -74,10 +74,12 @@ public class EssentialsSettingsScreen extends Screen {
         this.minecraft.setScreen(parent);
     }
 
+    // PORT-26.1: Screen#render -> Screen#extractRenderState. 26.1 turned the GUI pass into a
+    // render-state extraction pass, renaming every render*/draw* entry point on the way.
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         // since 1.20.2 Screen#render paints the background itself
-        super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 12, 0xFFFFFF);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        graphics.centeredText(this.font, this.title, this.width / 2, 12, 0xFFFFFF);
     }
 }

@@ -1,6 +1,21 @@
-accessWidener	v1	named
+accessWidener	v1	official
+
+# PORT-26.1: namespace `named` -> `official`. There is no `named` namespace any more - 26.1 ships
+# unobfuscated, so the real net/minecraft names ARE the official ones and loom-no-remap reads the
+# widener in that namespace. Mirrors Visor's own visor.accesswidener.
 
 # PORT-1.21.11: the addon builds its own RenderTypes for the two world draws it makes
 # (see client/render/EssentialsPipelines). RenderType.create is package-private, and the
 # CoreShaders + RenderSystem state route it replaced is gone. Visor widens the same method.
+# PORT-26.1: RenderType.create became public, so this entry is a no-op today. Kept - Visor keeps
+# the identical line - so the dependency stays documented if the modifier tightens again.
 accessible method net/minecraft/client/renderer/rendertype/RenderType create (Ljava/lang/String;Lnet/minecraft/client/renderer/rendertype/RenderSetup;)Lnet/minecraft/client/renderer/rendertype/RenderType;
+
+# PORT-26.1: AbstractContainerScreen#imageWidth/imageHeight became final, set once from the
+# constructor (26.1 added an AbstractContainerScreen(menu, inventory, title, w, h) overload for
+# screens that want a non-default panel size). This addon resizes the panel *after* construction -
+# visorEssentials$preInit() runs from init() HEAD and gives every VR container its own compact
+# layout - so the two fields have to stay writable. Only `mutable` is needed: both are already
+# protected, and every writer is a mixin that extends AbstractContainerScreen.
+mutable field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen imageWidth I
+mutable field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen imageHeight I

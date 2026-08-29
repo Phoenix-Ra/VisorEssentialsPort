@@ -8,15 +8,17 @@ loom{
 
 dependencies {
     // @Environment annotation and mixin extras
-    modImplementation(libs.fabric.loader)
+    // PORT-26.1: `modImplementation` is gone with loom-no-remap - nothing needs remapping, so
+    // mods are ordinary dependencies on the normal configurations.
+    implementation(libs.fabric.loader)
 
     // ---- LOCAL DEPENDENCY
-    // Visor has no published 1.21.11 artifact yet, so the released jar is kept in rootProject/libs
-    modApi(name: visorApiArtifact)
+    // Visor has no published 26.1 artifact yet, so the released jar is kept in rootProject/libs
+    api(name: visorApiArtifact)
     // ----
 
     // ---- EXTERNAL DEPENDENCY
-    //modApi("com.github.VisorModStudio.Visor:fabric:${libs.versions.visorApi.get()}")
+    //api("com.github.VisorModStudio.Visor:fabric:${libs.versions.visorApi.get()}")
     // ----
 
 }

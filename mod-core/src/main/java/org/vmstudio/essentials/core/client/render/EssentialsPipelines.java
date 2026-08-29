@@ -1,8 +1,10 @@
 package org.vmstudio.essentials.core.client.render;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.platform.DestFactor;
 import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.shaders.UniformType;
@@ -14,6 +16,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
@@ -73,9 +76,16 @@ public final class EssentialsPipelines {
      * The bow aim crosshair: always visible, writes no depth, both faces, inverting blend.
      * <p>
      * 1.21.4 expressed "always visible" as {@code depthFunc(GL_ALWAYS)} with {@code depthMask(false)}.
-     * {@code NO_DEPTH_TEST} is the same thing - it disables the test, under which GL writes no
+     * 1.21.11 said it as {@code NO_DEPTH_TEST} - it disables the test, under which GL writes no
      * depth either - so unlike a draw that also wanted the write, this one maps onto a single
      * pipeline.
+     * <p>
+     * PORT-26.1: {@code DepthTestFunction} is gone and depth is one nullable {@link DepthStencilState}
+     * ({@code CompareOp} + write flag + polygon offset). A <i>null</i> state is what
+     * {@code NO_DEPTH_TEST} became: {@code GlCommandEncoder.applyPipelineState} answers it with
+     * {@code _disableDepthTest()} plus {@code _depthMask(false)} - exactly the pair this draw
+     * asked for - so the state is simply left unset. Note the default flipped: 1.21.11 defaulted
+     * to {@code LEQUAL_DEPTH_TEST} with depth writes on, 26.1 defaults to no depth state at all.
      */
     public static final RenderPipeline BOW_CROSSHAIR = RenderPipeline.builder()
             .withLocation(essentials("pipeline/bow_crosshair"))
@@ -84,9 +94,9 @@ public final class EssentialsPipelines {
             .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
             .withSampler("Sampler0")
             .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
-            .withBlend(CROSSHAIR_INVERT)
-            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-            .withDepthWrite(false)
+            // PORT-26.1: withBlend + withColorWrite collapsed into one ColorTargetState. This
+            // one wrote every channel (both flags defaulted to true), which is its WRITE_ALL default.
+            .withColorTargetState(new ColorTargetState(CROSSHAIR_INVERT))
             .withCull(false)
             .build();
 
@@ -100,11 +110,15 @@ public final class EssentialsPipelines {
             .withFragmentShader("core/position_color")
             .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
             .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
-            .withBlend(MARKER_IN_WORLD)
-            .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
-            .withDepthWrite(false)
-            // colorMask(true, true, true, false) - the alpha channel is the compositor's
-            .withColorWrite(true, false)
+            // PORT-26.1: blend and colour mask are one ColorTargetState now.
+            // colorMask(true, true, true, false) - the alpha channel is the compositor's - is the
+            // WRITE_COLOR mask (red|green|blue), which is what withColorWrite(true, false) meant.
+            .withColorTargetState(new ColorTargetState(
+                    Optional.of(MARKER_IN_WORLD), ColorTargetState.WRITE_COLOR))
+            // PORT-26.1: LEQUAL_DEPTH_TEST + withDepthWrite(false). Unlike the crosshair this one
+            // does test against the world, so it has to say so explicitly - 26.1 no longer
+            // defaults to a depth test.
+            .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
             .withCull(false)
             .build();
 

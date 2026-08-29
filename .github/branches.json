@@ -8,6 +8,8 @@
 
   "branches": [
     "dev",
+    { "pattern": "MC-26*", "java": "25" },
+    { "pattern": "mc/26*", "java": "25" },
     { "pattern": "MC-1.21*", "java": "21" },
     { "pattern": "mc/1.21*", "java": "21" },
     "MC-*",
