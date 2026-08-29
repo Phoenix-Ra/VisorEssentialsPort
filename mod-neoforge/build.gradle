@@ -1,0 +1,86 @@
+plugins {
+    alias(libs.plugins.shadow)
+}
+
+architectury {
+    platformSetupLoomIde()
+    neoForge()
+}
+loom {
+    accessWidenerPath = project(":mod-core").file("src/main/resources/visor_essentials.accesswidener")
+
+    // NeoForge reads mixin configs from neoforge.mods.toml instead of the jar manifest,
+    // so there is no mixinConfig block here - see [[mixins]] in META-INF/neoforge.mods.toml
+}
+
+configurations {
+    common
+    shadowCommon // Don't use shadow from the shadow plugin because we don't want IDEA to index this.
+    bundle {
+        // bundle command, to copy jar contents with the shadow plugin
+        canBeResolved = true
+        canBeConsumed = false
+    }
+    compileClasspath.extendsFrom common
+    runtimeClasspath.extendsFrom common
+    developmentNeoForge.extendsFrom common
+}
+
+version = version+"+mc"+libs.versions.minecraftVersion.get()+"-neoforge"
+
+dependencies {
+    shadowCommon(project(path: ":mod-core", configuration: "transformProductionNeoForge")) { transitive = false }
+    common(project(path: ":mod-core", configuration: "namedElements")) { transitive false }
+
+
+    //
+    neoForge "net.neoforged:neoforge:${libs.versions.neoforgeVersion.get()}"
+
+    //mixin extras
+    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${libs.versions.mixinExtras.get()}"))
+    compileOnly(project(path: ':mod-core', configuration: 'namedElements'))
+
+}
+
+processResources {
+    inputs.property "version", parent.version
+
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand "version": parent.version
+    }
+}
+
+shadowJar {
+    exclude "fabric.mod.json"
+    exclude "architectury.common.json"
+    exclude "org.joml"
+    exclude "org.lwjgl"
+    exclude "org.slf4j"
+    duplicatesStrategy DuplicatesStrategy.EXCLUDE
+    configurations = [
+            project.configurations.shadowCommon,
+            project.configurations.bundle
+    ]
+    archiveClassifier.set("dev-shadow")
+
+
+}
+
+remapJar {
+    input.set shadowJar.archiveFile
+    dependsOn shadowJar
+    archiveClassifier.set('')
+}
+
+sourcesJar {
+    def commonSources = project(":mod-core").sourcesJar
+    dependsOn commonSources
+    from commonSources.archiveFile.map { zipTree(it) }
+}
+
+
+components.java {
+    withVariantsFromConfiguration(project.configurations.shadowRuntimeElements) {
+        skip()
+    }
+}

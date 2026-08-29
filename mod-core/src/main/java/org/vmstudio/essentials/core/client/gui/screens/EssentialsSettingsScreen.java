@@ -76,7 +76,7 @@ public class EssentialsSettingsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics);
+        // since 1.20.2 Screen#render paints the background itself
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(this.font, this.title, this.width / 2, 12, 0xFFFFFF);
     }

@@ -33,13 +33,15 @@ import org.vmstudio.visor.api.common.eventbus.listener.VREventListener;
 import org.vmstudio.visor.api.common.player.VRPose;
 
 import static org.vmstudio.essentials.core.client.AddonEntryClient.MC;
+import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 
 
 public class BowAimCrosshairRenderer implements VREventListener {
 
+    // the icons atlas was split into single sprite textures in 1.20.2
     private static final ResourceLocation ICONS_LOC =
-            new ResourceLocation("textures/gui/icons.png");
-    private static final float UV_SIZE = 15f / 256f;
+            McVersionUtils.newResourceLoc("textures/gui/sprites/hud/crosshair.png");
+    private static final float UV_SIZE = 1f;
 
     private static final double MAX_AIM_DISTANCE = 64.0;
     private static final float SCALE_REF_DISTANCE = 4.5f;
@@ -147,8 +149,6 @@ public class BowAimCrosshairRenderer implements VREventListener {
                         float brightness) {
 
         // --- Prepare variables ---
-        BufferBuilder buf = Tesselator.getInstance().getBuilder();
-
         float horizontalLength = Mth.sqrt(
                 (float) (aimDir.x * aimDir.x + aimDir.z * aimDir.z)
         );
@@ -188,24 +188,22 @@ public class BowAimCrosshairRenderer implements VREventListener {
         poseStack.scale(scale, scale, scale);
         Matrix4f mat = poseStack.last().pose();
 
-        buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        buf.vertex(mat, -1f, 1f, 0f)
-                .uv(UV_SIZE, 0f)
-                .color(brightness, brightness, brightness, 1f)
-                .endVertex();
-        buf.vertex(mat, 1f, 1f, 0f)
-                .uv(0f, 0f)
-                .color(brightness, brightness, brightness, 1f)
-                .endVertex();
-        buf.vertex(mat, 1f, -1f, 0f)
-                .uv(0f, UV_SIZE)
-                .color(brightness, brightness, brightness, 1f)
-                .endVertex();
-        buf.vertex(mat, -1f, -1f, 0f)
-                .uv(UV_SIZE, UV_SIZE)
-                .color(brightness, brightness, brightness, 1f)
-                .endVertex();
-        BufferUploader.drawWithShader(buf.end());
+        BufferBuilder buf = Tesselator.getInstance().begin(
+                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR
+        );
+        buf.addVertex(mat, -1f, 1f, 0f)
+                .setUv(UV_SIZE, 0f)
+                .setColor(brightness, brightness, brightness, 1f);
+        buf.addVertex(mat, 1f, 1f, 0f)
+                .setUv(0f, 0f)
+                .setColor(brightness, brightness, brightness, 1f);
+        buf.addVertex(mat, 1f, -1f, 0f)
+                .setUv(0f, UV_SIZE)
+                .setColor(brightness, brightness, brightness, 1f);
+        buf.addVertex(mat, -1f, -1f, 0f)
+                .setUv(UV_SIZE, UV_SIZE)
+                .setColor(brightness, brightness, brightness, 1f);
+        BufferUploader.drawWithShader(buf.buildOrThrow());
 
         // --- Restore ---
         poseStack.popPose();

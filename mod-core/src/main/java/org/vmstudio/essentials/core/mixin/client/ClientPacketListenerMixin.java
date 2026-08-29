@@ -9,7 +9,7 @@ import net.minecraft.network.protocol.game.ClientboundPlaceGhostRecipePacket;
 import net.minecraft.network.protocol.game.ClientboundRecipePacket;
 import net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -107,7 +107,7 @@ public class ClientPacketListenerMixin {
     @Unique
     private static void visorEssentials$setupGhostRecipe(VROverlayScreenInScreen<?> overlay,
                                                          AbstractContainerMenu menu,
-                                                         Recipe<?> recipe) {
+                                                         RecipeHolder<?> recipe) {
         if (overlay == null) {
             return;
         }

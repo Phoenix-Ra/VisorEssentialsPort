@@ -15,13 +15,14 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 
 @Mixin(GrindstoneScreen.class)
 public abstract class GrindstoneScreenMixin
         extends AbstractContainerScreen<GrindstoneMenu>
         implements AbstractContainerScreenExtension {
     @Unique
-    private ResourceLocation visorEssentials$VrTexture = new ResourceLocation(
+    private ResourceLocation visorEssentials$VrTexture = McVersionUtils.newResourceLoc(
             VisorEssentials.MOD_ID,
             "textures/gui/container/grindstone.png"
     );

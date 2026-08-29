@@ -8,25 +8,26 @@ import net.minecraft.client.gui.screens.inventory.SmithingScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.SmithingMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 
 @Mixin(SmithingScreen.class)
 public abstract class SmithingScreenMixin
-        extends ItemCombinerScreen<AnvilMenu>
+        extends ItemCombinerScreen<SmithingMenu>
         implements AbstractContainerScreenExtension {
     @Unique
-    private ResourceLocation visorEssentials$VrTexture = new ResourceLocation(
+    private ResourceLocation visorEssentials$VrTexture = McVersionUtils.newResourceLoc(
             VisorEssentials.MOD_ID,
             "textures/gui/container/smithing.png"
     );
 
-    public SmithingScreenMixin(AnvilMenu menu, Inventory playerInventory, Component title, ResourceLocation menuResource) {
+    public SmithingScreenMixin(SmithingMenu menu, Inventory playerInventory, Component title, ResourceLocation menuResource) {
         super(menu, playerInventory, title, menuResource);
     }
 

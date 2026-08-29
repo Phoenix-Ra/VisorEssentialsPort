@@ -1,15 +1,16 @@
 package org.vmstudio.essentials.core.client.gui.screens;
 
-import com.google.common.collect.Ordering;
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.MobEffectTextureManager;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
@@ -21,6 +22,11 @@ import java.util.List;
 import java.util.Optional;
 
 public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<AbstractContainerMenu> {
+
+    private static final ResourceLocation EFFECT_BACKGROUND_LARGE_SPRITE =
+            ResourceLocation.withDefaultNamespace("container/inventory/effect_background_large");
+    private static final ResourceLocation EFFECT_BACKGROUND_SMALL_SPRITE =
+            ResourceLocation.withDefaultNamespace("container/inventory/effect_background_small");
 
     @Setter
     @Getter
@@ -40,7 +46,7 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
     private void renderEffects(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         int startPos = this.leftPos + this.imageWidth + 2;
         // [-- Modified
-        startPos -= - (fullInventory ? 0 : 36);
+        startPos += fullInventory ? 0 : 36;
         // --]
         int j = this.width - startPos;
         Collection<MobEffectInstance> collection = this.minecraft.player.getActiveEffects();
@@ -51,7 +57,7 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
                 k = 132 / (collection.size() - 1);
             }
 
-            Iterable<MobEffectInstance> iterable = Ordering.natural().sortedCopy(collection);
+            Iterable<MobEffectInstance> iterable = collection.stream().sorted().toList();
             // [-- Modified
             hasEffects = iterable.iterator().hasNext();
             // --]
@@ -72,7 +78,10 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
                 }
 
                 if (mobEffectInstance != null) {
-                    List<Component> list = List.of(this.getEffectName(mobEffectInstance), MobEffectUtil.formatDuration(mobEffectInstance, 1.0F));
+                    List<Component> list = List.of(
+                            this.getEffectName(mobEffectInstance),
+                            MobEffectUtil.formatDuration(mobEffectInstance, 1.0F, this.tickrate())
+                    );
                     guiGraphics.renderTooltip(this.font, list, Optional.empty(), mouseX, mouseY);
                 }
             }
@@ -89,9 +98,9 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
 
         for(MobEffectInstance mobEffectInstance : effects) {
             if (isSmall) {
-                guiGraphics.blit(INVENTORY_LOCATION, renderX, i, 0, 166, 120, 32);
+                guiGraphics.blitSprite(EFFECT_BACKGROUND_LARGE_SPRITE, renderX, i, 120, 32);
             } else {
-                guiGraphics.blit(INVENTORY_LOCATION, renderX, i, 0, 198, 32, 32);
+                guiGraphics.blitSprite(EFFECT_BACKGROUND_SMALL_SPRITE, renderX, i, 32, 32);
             }
 
             i += yOffset;
@@ -104,7 +113,7 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
         int i = this.topPos;
 
         for(MobEffectInstance mobEffectInstance : effects) {
-            MobEffect mobEffect = mobEffectInstance.getEffect();
+            Holder<MobEffect> mobEffect = mobEffectInstance.getEffect();
             TextureAtlasSprite textureAtlasSprite = mobEffectTextureManager.get(mobEffect);
             guiGraphics.blit(renderX + (isSmall ? 6 : 7), i + 7, 0, 18, 18, textureAtlasSprite);
             i += yOffset;
@@ -118,7 +127,7 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
         for(MobEffectInstance mobEffectInstance : effects) {
             Component component = this.getEffectName(mobEffectInstance);
             guiGraphics.drawString(this.font, component, renderX + 10 + 18, i + 6, 16777215);
-            Component component2 = MobEffectUtil.formatDuration(mobEffectInstance, 1.0F);
+            Component component2 = MobEffectUtil.formatDuration(mobEffectInstance, 1.0F, this.tickrate());
             guiGraphics.drawString(this.font, component2, renderX + 10 + 18, i + 6 + 10, 8355711);
             i += yOffset;
         }
@@ -126,7 +135,7 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
     }
 
     private Component getEffectName(MobEffectInstance effect) {
-        MutableComponent mutableComponent = effect.getEffect().getDisplayName().copy();
+        MutableComponent mutableComponent = effect.getEffect().value().getDisplayName().copy();
         if (effect.getAmplifier() >= 1 && effect.getAmplifier() <= 9) {
             MutableComponent var10000 = mutableComponent.append(CommonComponents.SPACE);
             int var10001 = effect.getAmplifier();
@@ -136,7 +145,9 @@ public abstract class VRInvEffectInvScreen extends AbstractContainerScreen<Abstr
         return mutableComponent;
     }
 
-
+    private float tickrate() {
+        return this.minecraft.level.tickRateManager().tickrate();
+    }
 
 
     public boolean canSeeEffects() {

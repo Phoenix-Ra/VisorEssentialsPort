@@ -152,7 +152,7 @@ public class BowItemTask extends VisorTask implements VREventListener {
         if (!arrowItem.is(ItemTags.ARROWS)) {
             arrowItem = ItemStack.EMPTY;
         }
-        int useDuration = bowItem.getUseDuration();
+        int useDuration = bowItem.getUseDuration(player);
 
         // Conditions for being able to draw the bow
         if (!arrowItem.isEmpty()

@@ -10,15 +10,13 @@ dependencies {
     // @Environment annotation and mixin extras
     modImplementation(libs.fabric.loader)
 
-    modApi(libs.architectury.lib)
-
     // ---- LOCAL DEPENDENCY
-    //modApi name: 'Visor-0.5.0beta+mc1.20.1-api-fabric'
+    // Visor has no published 1.21.1 artifact yet, so the API jar is kept in rootProject/libs
+    modApi(name: visorApiArtifact)
     // ----
 
     // ---- EXTERNAL DEPENDENCY
-    modApi(libs.visorApi)
+    //modApi("com.github.VisorModStudio.Visor:fabric:${libs.versions.visorApi.get()}")
     // ----
 
 }
-

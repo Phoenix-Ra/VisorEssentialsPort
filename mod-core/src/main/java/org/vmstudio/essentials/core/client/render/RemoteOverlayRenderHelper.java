@@ -46,6 +46,9 @@ public class RemoteOverlayRenderHelper implements VREventListener {
     private static final float DISPLAY_TEXT_SCALE = 0.01f;
     private static final float DISPLAY_TEXT_Z_OFFSET = 0.01f;
 
+    // since 1.21 an immediate buffer source owns native memory, so it is created once and reused
+    private static MultiBufferSource.BufferSource textBufferSource;
+
     public RemoteOverlayRenderHelper(@NotNull VisorAddon owner) {
         VisorAPI.eventBus().registerListener(owner, this);
         ModLoader.get().addToRenderPipeline(
@@ -158,7 +161,7 @@ public class RemoteOverlayRenderHelper implements VREventListener {
     private static void renderPlaceholderText(@NotNull PoseStack poseStack,
                                               @NotNull Font font,
                                               boolean backSide) {
-        MultiBufferSource.BufferSource bufferSource = MultiBufferSource.immediate(new BufferBuilder(256));
+        MultiBufferSource.BufferSource bufferSource = textBufferSource();
         float textWidth = font.width(DISPLAY_TEXT);
         float textX = -textWidth / 2.0F;
         float textY = -font.lineHeight / 2.0F;
@@ -183,6 +186,13 @@ public class RemoteOverlayRenderHelper implements VREventListener {
         );
         bufferSource.endBatch();
         poseStack.popPose();
+    }
+
+    private static @NotNull MultiBufferSource.BufferSource textBufferSource() {
+        if (textBufferSource == null) {
+            textBufferSource = MultiBufferSource.immediate(new ByteBufferBuilder(256));
+        }
+        return textBufferSource;
     }
 
     @VREventHandler
@@ -248,13 +258,14 @@ public class RemoteOverlayRenderHelper implements VREventListener {
 
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        BufferBuilder bufferBuilder = Tesselator.getInstance().getBuilder();
-        bufferBuilder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        bufferBuilder.vertex(poseMatrix, -halfSize, -halfHeight, 0f).color(r, g, b, a).endVertex();
-        bufferBuilder.vertex(poseMatrix, halfSize, -halfHeight, 0f).color(r, g, b, a).endVertex();
-        bufferBuilder.vertex(poseMatrix, halfSize, halfHeight, 0f).color(r, g, b, a).endVertex();
-        bufferBuilder.vertex(poseMatrix, -halfSize, halfHeight, 0f).color(r, g, b, a).endVertex();
-        BufferUploader.drawWithShader(bufferBuilder.end());
+        BufferBuilder bufferBuilder = Tesselator.getInstance().begin(
+                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR
+        );
+        bufferBuilder.addVertex(poseMatrix, -halfSize, -halfHeight, 0f).setColor(r, g, b, a);
+        bufferBuilder.addVertex(poseMatrix, halfSize, -halfHeight, 0f).setColor(r, g, b, a);
+        bufferBuilder.addVertex(poseMatrix, halfSize, halfHeight, 0f).setColor(r, g, b, a);
+        bufferBuilder.addVertex(poseMatrix, -halfSize, halfHeight, 0f).setColor(r, g, b, a);
+        BufferUploader.drawWithShader(bufferBuilder.buildOrThrow());
     }
 
     private void renderWorld(@NotNull PoseStack poseStack, float partialTicks) {

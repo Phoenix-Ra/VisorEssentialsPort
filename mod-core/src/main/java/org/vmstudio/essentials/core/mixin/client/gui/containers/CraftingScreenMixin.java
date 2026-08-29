@@ -20,20 +20,20 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 
 @Mixin(CraftingScreen.class)
 public abstract class CraftingScreenMixin
         extends AbstractContainerScreen<CraftingMenu>
         implements AbstractContainerScreenExtension {
 
-    @Shadow @Final private static ResourceLocation RECIPE_BUTTON_LOCATION;
     @Shadow @Final
     private RecipeBookComponent recipeBookComponent;
 
     @Shadow private boolean widthTooNarrow;
 
     @Unique
-    private ResourceLocation visorEssentials$VrTexture = new ResourceLocation(
+    private ResourceLocation visorEssentials$VrTexture = McVersionUtils.newResourceLoc(
             VisorEssentials.MOD_ID,
             "textures/gui/container/crafting_table.png"
             );
@@ -81,7 +81,7 @@ public abstract class CraftingScreenMixin
     private GuiEventListener visorEssentials$recipeBook(CraftingScreen instance, GuiEventListener guiEventListener){
 
         if(visorEssentials$isVRContainer()){
-            return addRenderableWidget(new ImageButton(this.leftPos + 5, /*modified*/topPos + 35 , 20, 18, 0, 0, 19, RECIPE_BUTTON_LOCATION, (arg) -> {
+            return addRenderableWidget(new ImageButton(this.leftPos + 5, /*modified*/topPos + 35 , 20, 18, RecipeBookComponent.RECIPE_BUTTON_SPRITES, (arg) -> {
                 this.recipeBookComponent.toggleVisibility();
                 this.leftPos = this.recipeBookComponent.updateScreenPosition(this.width, this.imageWidth);
                 arg.setPosition(this.leftPos + 5, /*modified*/topPos + 35);

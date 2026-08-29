@@ -1,54 +1,45 @@
 package org.vmstudio.essentials.core.client.gui.screens;
 
-import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.systems.RenderSystem;
 import org.vmstudio.visor.api.VisorAPI;
 import org.vmstudio.essentials.core.client.gui.ContainerSlot;
 import org.vmstudio.essentials.core.client.gui.overlays.VROverlayContainer;
 import org.vmstudio.essentials.core.client.extensions.AbstractContainerScreenExtension;
 import org.vmstudio.essentials.core.common.VisorEssentials;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
-import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.vmstudio.visor.api.client.gui.GuiTexture;
+import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 import org.vmstudio.visor.api.server.VRServerSettings;
 
-import java.util.Iterator;
 import java.util.List;
 
 
 public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContainerScreenExtension, RecipeUpdateListener {
     private GuiTexture IMAGE_FULL = new GuiTexture(
-            new ResourceLocation(VisorEssentials.MOD_ID,"textures/gui/inventory.png"),
+            McVersionUtils.newResourceLoc(VisorEssentials.MOD_ID,"textures/gui/inventory.png"),
             0,0,258,156
     );
     private GuiTexture IMAGE_FULL_WITH_OFFHAND = new GuiTexture(
-            new ResourceLocation(VisorEssentials.MOD_ID,"textures/gui/inventory_with_offhand.png"),
+            McVersionUtils.newResourceLoc(VisorEssentials.MOD_ID,"textures/gui/inventory_with_offhand.png"),
             0,0,278,156
     );
     private GuiTexture IMAGE_SIMPLIFIED = new GuiTexture(
-            new ResourceLocation(VisorEssentials.MOD_ID,"textures/gui/inventory_simplified.png"),
+            McVersionUtils.newResourceLoc(VisorEssentials.MOD_ID,"textures/gui/inventory_simplified.png"),
             0,0,258,156
     );
-
-
-    private static final ResourceLocation RECIPE_BUTTON_LOCATION =
-            new ResourceLocation("textures/gui/recipe_button.png");
 
     public static final int IMAGE_HEIGHT = 156;
     public static final int RECIPE_BOOK_GAP = 2;
@@ -178,7 +169,7 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
         // [-- Modified: creative-screen switch removed for VR,
         // recipe book only available while the crafting grid is shown
         recipeBookAvailable = fullInventory
-                && this.menu instanceof RecipeBookMenu<?>;
+                && this.menu instanceof RecipeBookMenu<?, ?>;
         if (!recipeBookAvailable) {
             return;
         }
@@ -193,17 +184,26 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
                 2 * bookTop + RecipeBookComponent.IMAGE_HEIGHT,
                 this.minecraft,
                 false,
-                (RecipeBookMenu<?>) this.menu
+                (RecipeBookMenu<?, ?>) this.menu
         );
         // button placed under the 2x2 crafting grid
         int xOffset = hasOffhandSlot() ? 20 : 0;
-        this.addRenderableWidget(new ImageButton(this.leftPos + 188 + xOffset, this.topPos + 62, 20, 18, 0, 0, 19, RECIPE_BUTTON_LOCATION, (button) -> {
+        this.addRenderableWidget(new ImageButton(this.leftPos + 188 + xOffset, this.topPos + 62, 20, 18, RecipeBookComponent.RECIPE_BUTTON_SPRITES, (button) -> {
             this.recipeBookComponent.toggleVisibility();
             this.buttonClicked = true;
         }));
         // --]
         this.addWidget(this.recipeBookComponent);
-        this.setInitialFocus(this.recipeBookComponent);
+    }
+
+    /**
+     * Since 1.20.2 the initial focus is chosen from this hook instead of inside {@link #init()}
+     */
+    @Override
+    protected void setInitialFocus() {
+        if (recipeBookAvailable) {
+            this.setInitialFocus(this.recipeBookComponent);
+        }
     }
 
     @Override
@@ -217,14 +217,11 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        // [-- Modified: no renderBackground inside the overlay,
-        // no narrow-screen mode - the book always fits below,
+        // [-- Modified: no narrow-screen mode - the book always fits below,
         // recipe book calls guarded by availability
-        if (recipeBookAvailable) {
-            this.recipeBookComponent.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         if (recipeBookAvailable) {
+            this.recipeBookComponent.render(guiGraphics, mouseX, mouseY, partialTick);
             this.recipeBookComponent.renderGhostRecipe(guiGraphics, this.leftPos, this.topPos, false, partialTick);
         }
         this.renderTooltip(guiGraphics, mouseX, mouseY);
@@ -235,6 +232,16 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
 
         this.xMouse = (float)mouseX;
         this.yMouse = (float)mouseY;
+    }
+
+    /**
+     * Since 1.20.2 the screen background is painted from {@link net.minecraft.client.gui.screens.Screen#render},
+     * and {@code AbstractContainerScreen} tints the whole canvas before drawing {@link #renderBg}.
+     * Inside a VR overlay only the panel itself should be drawn, so the tint is skipped.
+     */
+    @Override
+    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        this.renderBg(guiGraphics, partialTick, mouseX, mouseY);
     }
 
 
@@ -253,55 +260,67 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
         }
 
         if(fullInventory) {
-            renderEntityInInventoryFollowsMouse(guiGraphics, i + 51, j + 75, 30, (float) (i + 51) - this.xMouse, (float) (j + 75 - 50) - this.yMouse, this.minecraft.player);
+            renderEntityInInventoryFollowsMouse(
+                    guiGraphics,
+                    i + 26, j + 8, i + 75, j + 78,
+                    30, 0.0625F,
+                    this.xMouse, this.yMouse,
+                    this.minecraft.player
+            );
         }
         // --]
     }
 
-    public static void renderEntityInInventoryFollowsMouse(GuiGraphics guiGraphics, int x, int y, int scale, float mouseX, float mouseY, LivingEntity entity) {
-        float f = (float)Math.atan(mouseX / 40.0F);
-        float g = (float)Math.atan(mouseY / 40.0F);
-        Quaternionf quaternionf = (new Quaternionf()).rotateZ((float)Math.PI);
-        Quaternionf quaternionf2 = (new Quaternionf()).rotateX(g * 20.0F * ((float)Math.PI / 180F));
-        quaternionf.mul(quaternionf2);
-        float h = entity.yBodyRot;
-        float i = entity.getYRot();
-        float j = entity.getXRot();
-        float k = entity.yHeadRotO;
-        float l = entity.yHeadRot;
-        entity.yBodyRot = 180.0F + f * 20.0F;
-        entity.setYRot(180.0F + f * 40.0F);
-        entity.setXRot(-g * 20.0F);
+    /**
+     * Copy of {@link InventoryScreen#renderEntityInInventoryFollowsMouse} without the scissor box.
+     * <p>
+     * Vanilla clips the preview to the panel, but {@code GuiGraphics#enableScissor} derives the GL
+     * scissor rectangle from the <i>main window</i> size and gui scale, while a VR overlay is drawn
+     * into its own render target with its own size and projection. The rectangle would land outside
+     * that target and clip the whole model away, so the entity is drawn unclipped instead - the
+     * preview well is the only thing in that corner of the panel anyway.
+     */
+    private static void renderEntityInInventoryFollowsMouse(GuiGraphics guiGraphics,
+                                                            int x1, int y1, int x2, int y2,
+                                                            int scale, float yOffset,
+                                                            float mouseX, float mouseY,
+                                                            LivingEntity entity) {
+        float centerX = (x1 + x2) / 2.0F;
+        float centerY = (y1 + y2) / 2.0F;
+        float yaw = (float) Math.atan((centerX - mouseX) / 40.0F);
+        float pitch = (float) Math.atan((centerY - mouseY) / 40.0F);
+        Quaternionf pose = new Quaternionf().rotateZ((float) Math.PI);
+        Quaternionf cameraOrientation = new Quaternionf()
+                .rotateX(pitch * 20.0F * ((float) Math.PI / 180F));
+        pose.mul(cameraOrientation);
+
+        float bodyRot = entity.yBodyRot;
+        float yRot = entity.getYRot();
+        float xRot = entity.getXRot();
+        float headRotO = entity.yHeadRotO;
+        float headRot = entity.yHeadRot;
+        entity.yBodyRot = 180.0F + yaw * 20.0F;
+        entity.setYRot(180.0F + yaw * 40.0F);
+        entity.setXRot(-pitch * 20.0F);
         entity.yHeadRot = entity.getYRot();
         entity.yHeadRotO = entity.getYRot();
-        renderEntityInInventory(guiGraphics, x, y, scale, quaternionf, quaternionf2, entity);
-        entity.yBodyRot = h;
-        entity.setYRot(i);
-        entity.setXRot(j);
-        entity.yHeadRotO = k;
-        entity.yHeadRot = l;
-    }
 
+        float entityScale = entity.getScale();
+        Vector3f translate = new Vector3f(
+                0.0F,
+                entity.getBbHeight() / 2.0F + yOffset * entityScale,
+                0.0F
+        );
+        InventoryScreen.renderEntityInInventory(
+                guiGraphics, centerX, centerY, scale / entityScale,
+                translate, pose, cameraOrientation, entity
+        );
 
-
-    public static void renderEntityInInventory(GuiGraphics guiGraphics, int x, int y, int scale, Quaternionf pose, @Nullable Quaternionf cameraOrientation, LivingEntity entity) {
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(x, y, (double)50.0F);
-        guiGraphics.pose().mulPoseMatrix((new Matrix4f()).scaling((float)scale, (float)scale, (float)(-scale)));
-        guiGraphics.pose().mulPose(pose);
-        Lighting.setupForEntityInInventory();
-        EntityRenderDispatcher entityRenderDispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
-        if (cameraOrientation != null) {
-            cameraOrientation.conjugate();
-            entityRenderDispatcher.overrideCameraOrientation(cameraOrientation);
-        }
-
-        entityRenderDispatcher.setRenderShadow(false);
-        RenderSystem.runAsFancy(() -> entityRenderDispatcher.render(entity, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, guiGraphics.pose(), guiGraphics.bufferSource(), 15728880));
-        guiGraphics.flush();
-        entityRenderDispatcher.setRenderShadow(true);
-        guiGraphics.pose().popPose();
-        Lighting.setupFor3DItems();
+        entity.yBodyRot = bodyRot;
+        entity.setYRot(yRot);
+        entity.setXRot(xRot);
+        entity.yHeadRotO = headRotO;
+        entity.yHeadRot = headRot;
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
@@ -391,19 +410,18 @@ public class VRInvScreen extends VRInvEffectInvScreen implements AbstractContain
     private class VRRecipeBookComponent extends RecipeBookComponent {
 
         @Override
-        public void setupGhostRecipe(Recipe<?> recipe, List<Slot> slots) {
+        public void setupGhostRecipe(RecipeHolder<?> recipe, List<Slot> slots) {
             if (!recipeBookAvailable) {
                 return;
             }
-            ItemStack resultStack = recipe.getResultItem(this.minecraft.level.registryAccess());
+            ItemStack resultStack = recipe.value().getResultItem(this.minecraft.level.registryAccess());
             this.ghostRecipe.setRecipe(recipe);
             addGhostIngredient(Ingredient.of(resultStack), slots.get(0));
-            this.placeRecipe(this.menu.getGridWidth(), this.menu.getGridHeight(), this.menu.getResultSlotIndex(), recipe, recipe.getIngredients().iterator(), 0);
+            this.placeRecipe(this.menu.getGridWidth(), this.menu.getGridHeight(), this.menu.getResultSlotIndex(), recipe, recipe.value().getIngredients().iterator(), 0);
         }
 
         @Override
-        public void addItemToSlot(Iterator<Ingredient> ingredients, int slotIndex, int maxAmount, int gridX, int gridY) {
-            Ingredient ingredient = ingredients.next();
+        public void addItemToSlot(Ingredient ingredient, int slotIndex, int maxAmount, int gridX, int gridY) {
             if (!ingredient.isEmpty()) {
                 addGhostIngredient(ingredient, this.menu.slots.get(slotIndex));
             }

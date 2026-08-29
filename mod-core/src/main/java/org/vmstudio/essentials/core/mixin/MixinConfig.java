@@ -1,5 +1,7 @@
 package org.vmstudio.essentials.core.mixin;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.vmstudio.visor.api.ModLoader;
 
 import org.vmstudio.essentials.core.common.VisorEssentials;
@@ -10,9 +12,9 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import java.util.List;
 import java.util.Set;
 
-import static com.mojang.text2speech.Narrator.LOGGER;
-
 public class MixinConfig implements IMixinConfigPlugin {
+
+    private static final Logger LOGGER = LogManager.getLogger(VisorEssentials.MOD_NAME);
 
     @Override
     public String getRefMapperConfig() {

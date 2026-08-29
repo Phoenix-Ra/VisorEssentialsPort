@@ -7,6 +7,7 @@ import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.*;
 import net.minecraft.client.gui.screens.recipebook.AbstractFurnaceRecipeBookComponent;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -20,15 +21,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 
 @Mixin(AbstractFurnaceScreen.class)
 public abstract class AbstractFurnaceScreenMixin <T extends AbstractFurnaceMenu>
         extends AbstractContainerScreen<T>
         implements RecipeUpdateListener, AbstractContainerScreenExtension {
 
-    @Shadow
-    @Final
-    private static ResourceLocation RECIPE_BUTTON_LOCATION;
     @Shadow @Final
     public AbstractFurnaceRecipeBookComponent recipeBookComponent;
     @Shadow private boolean widthTooNarrow;
@@ -41,19 +40,19 @@ public abstract class AbstractFurnaceScreenMixin <T extends AbstractFurnaceMenu>
     }
 
     @Inject(method = "<init>", at = @At("TAIL"))
-    public void visorEssentials$onInit(AbstractFurnaceMenu menu, AbstractFurnaceRecipeBookComponent recipeBookComponent, Inventory playerInventory, Component title, ResourceLocation texture, CallbackInfo ci) {
+    public void visorEssentials$onInit(AbstractFurnaceMenu menu, AbstractFurnaceRecipeBookComponent recipeBookComponent, Inventory playerInventory, Component title, ResourceLocation texture, ResourceLocation litProgressSprite, ResourceLocation burnProgressSprite, CallbackInfo ci) {
         if(((Object)this) instanceof BlastFurnaceScreen) {
-            visorEssentials$VrTexture = new ResourceLocation(
+            visorEssentials$VrTexture = McVersionUtils.newResourceLoc(
                     VisorEssentials.MOD_ID,
                     "textures/gui/container/blast_furnace.png"
             );
         } else if (((Object)this) instanceof SmokerScreen) {
-            visorEssentials$VrTexture = new ResourceLocation(
+            visorEssentials$VrTexture = McVersionUtils.newResourceLoc(
                     VisorEssentials.MOD_ID,
                     "textures/gui/container/smoker.png"
             );
         } else if(((Object)this) instanceof FurnaceScreen){
-            visorEssentials$VrTexture = new ResourceLocation(
+            visorEssentials$VrTexture = McVersionUtils.newResourceLoc(
                     VisorEssentials.MOD_ID,
                     "textures/gui/container/furnace.png"
             );
@@ -95,7 +94,7 @@ public abstract class AbstractFurnaceScreenMixin <T extends AbstractFurnaceMenu>
     private GuiEventListener visorEssentials$recipeBook(AbstractFurnaceScreen instance, GuiEventListener guiEventListener){
 
         if(visorEssentials$isVRContainer()){
-            return addRenderableWidget(new ImageButton(this.leftPos + 20, /*modified*/topPos + 35, 20, 18, 0, 0, 19, RECIPE_BUTTON_LOCATION, (arg) -> {
+            return addRenderableWidget(new ImageButton(this.leftPos + 20, /*modified*/topPos + 35, 20, 18, RecipeBookComponent.RECIPE_BUTTON_SPRITES, (arg) -> {
                 this.recipeBookComponent.toggleVisibility();
                 this.leftPos = this.recipeBookComponent.updateScreenPosition(this.width, this.imageWidth);
                 arg.setPosition(this.leftPos + 20, /*modified*/topPos + 35);

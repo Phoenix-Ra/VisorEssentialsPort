@@ -36,8 +36,7 @@ plugins {
     id 'idea'
     id 'maven-publish'
     alias(libs.plugins.architectury)
-    alias(libs.plugins.loom)             apply false
-    alias(libs.plugins.loom.quiltflower) apply false
+    alias(libs.plugins.architectury.loom) apply false
 }
 
 group = project_group
@@ -53,9 +52,8 @@ subprojects {
     apply plugin: "java"
     apply plugin: "java-library"
 
-    apply plugin: libs.plugins.architectury.get().pluginId
-    apply plugin: libs.plugins.loom.asProvider().get().pluginId
-    apply plugin: libs.plugins.loom.quiltflower.get().pluginId
+    apply plugin: libs.plugins.architectury.asProvider().get().pluginId
+    apply plugin: libs.plugins.architectury.loom.get().pluginId
 
 
 
@@ -72,7 +70,7 @@ subprojects {
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
-        options.release.set(17)
+        options.release.set(21)
     }
 
 
@@ -94,6 +92,9 @@ subprojects {
 
 allprojects {
 
+    // Name of the Visor API jar inside rootProject/libs, resolved through the flatDir repository
+    ext.visorApiArtifact = "Visor-${libs.versions.visorApi.get()}+mc${libs.versions.minecraftVersion.get()}-api-fabric"
+
     repositories {
         mavenCentral()
 
@@ -101,6 +102,7 @@ allprojects {
         maven { url "https://oss.sonatype.org/content/repositories/snapshots/" }
         maven { url 'https://redempt.dev' }
         maven { url = "https://maven.parchmentmc.org" }
+        maven { url = "https://maven.neoforged.net/releases" }
 
         // ---- LOCAL DEPENDENCY
         flatDir {

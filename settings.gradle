@@ -21,4 +21,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = 'VisorEssentials'
-include 'mod-core','mod-forge','mod-fabric'
+include 'mod-core','mod-forge','mod-neoforge','mod-fabric'

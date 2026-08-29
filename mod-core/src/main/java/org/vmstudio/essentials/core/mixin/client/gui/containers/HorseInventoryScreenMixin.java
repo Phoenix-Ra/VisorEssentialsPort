@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.vmstudio.visor.api.compatibility.mcversion.McVersionUtils;
 
 @Mixin(HorseInventoryScreen.class)
 public abstract class HorseInventoryScreenMixin
@@ -22,7 +23,7 @@ public abstract class HorseInventoryScreenMixin
         implements AbstractContainerScreenExtension {
 
     @Unique
-    private ResourceLocation visorEssentials$VrTexture = new ResourceLocation(
+    private ResourceLocation visorEssentials$VrTexture = McVersionUtils.newResourceLoc(
             VisorEssentials.MOD_ID,
             "textures/gui/container/horse.png"
     );
@@ -50,20 +51,10 @@ public abstract class HorseInventoryScreenMixin
     private void visorEssentials$background(GuiGraphics instance, ResourceLocation atlasLocation, int x, int y, int uOffset, int vOffset, int uWidth, int vHeight){
         if(visorEssentials$isVRContainer()){
             instance.blit(visorEssentials$VrTexture, x, y, uOffset, vOffset, uWidth, vHeight);
-            imageHeight = 166;
             return;
         }
         instance.blit(atlasLocation, x, y, uOffset, vOffset, uWidth, vHeight);
     }
-    @Inject(method = "renderBg", at = @At("TAIL"))
-    private void visorEssentials$background2(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY, CallbackInfo ci){
-        if(visorEssentials$isVRContainer()){
-            imageHeight = 88;
-            return;
-        }
-    }
-
-
     @Override
     public boolean visorEssentials$supportsVRContainer() {
         return true;
